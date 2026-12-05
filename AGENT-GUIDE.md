@@ -19,7 +19,7 @@
 > Opties: `waveform`, `regions`, `bleeps`, `maskWords`. Story-sjablonen: `{{naam}}` met `variables` of `rows`.
 > Antwoorden bevatten een korte projectsamenvatting; `studio_get` geeft het hele project. Waarden buiten het bereik
 > worden geweigerd of als `warnings` gemeld. De tabellen hieronder beschrijven de eerste twintig tools; de volledige
-> lijst staat in [AGENTS.md](AGENTS.md), de [Engelse handleiding](docs/AGENT-GUIDE.en.md) en `studio_schema`.
+> lijst staat in de [Engelse handleiding](docs/AGENT-GUIDE.en.md) en `studio_schema`.
 >
 > **Nieuw in 0.12 (59 tools) — ondertitels, hoofdstukken en CLI.** `studio_export_timeline {format:"srt"|"vtt"}`
 > volgt knippen en snelheid; `format:"chapters"` waarschuwt als YouTube de lijst zou negeren. 23,976, 29,97 en
