@@ -6,7 +6,7 @@ import { TEMPLATES } from './templates.mjs';
 import { LIMITS } from '../public/edit-ops.js';
 import { STORY_GUIDE } from './story.mjs';
 const T = LIMITS.editSeconds, S = LIMITS.sourceSeconds, SRC = { type: 'integer', minimum: 0, maximum: LIMITS.sources - 1 };
-export const STUDIO_VERSION = '0.14.1';
+export const STUDIO_VERSION = '0.14.2';
 /**
  * Tool profiles: the full list costs an agent about 23k tokens of context before it has done anything.
  * "core" is the set that covers the common paths (make, look, change, check, render); every tool stays

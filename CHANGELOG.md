@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2 — agent guide
+
+- **The agent guide in English, section 5** (`docs/AGENT-GUIDE.en.md`): the prompt, the trust rules and the limits. Thanks to @17302513901yh-lang! (#182)
+
 ## 0.14.1 — fixes from the 0.13/0.14 audit
 
 - **Hidden areas (`studio_redact`) now hide the same thing in every format.** A region is drawn on the widescreen
