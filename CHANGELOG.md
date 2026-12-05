@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3 — story tutorial
+
+- **A story tutorial with three ready-to-run sample stories** (`docs/STORY.md`, `examples/stories/`): from the dry run to the finished MP4. Thanks to @Daiyuanranfeng! (#107, #194)
+
 ## 0.14.2 — agent guide
 
 - **The agent guide in English, section 5** (`docs/AGENT-GUIDE.en.md`): the prompt, the trust rules and the limits. Thanks to @17302513901yh-lang! (#182)

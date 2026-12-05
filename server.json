@@ -7,12 +7,12 @@
     "url": "https://github.com/laaielichter/ai-edit-studio",
     "source": "github"
   },
-  "version": "0.14.2",
+  "version": "0.14.3",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "ai-edit-studio",
-      "version": "0.14.2",
+      "version": "0.14.3",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
