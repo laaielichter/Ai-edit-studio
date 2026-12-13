@@ -17,10 +17,10 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing and provenance, MCP Registry login
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -39,7 +39,7 @@ jobs:
         id: npm
         if: steps.gate.outputs.publish == 'true'
         run: |
-          npm install -g npm@11
+          npm install -g npm@11.21.3
           if npm publish --provenance --access public 2> publish.log; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif grep -qE 'E401|E403|ENEEDAUTH|E404|OIDC|trusted publish' publish.log; then
@@ -63,6 +63,8 @@ jobs:
       - name: Publish to the MCP Registry
         if: steps.npm.outputs.published == 'true'
         run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          curl -fsSL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.27/mcp-publisher_linux_amd64.tar.gz"
+          echo "a3cf5c66cc4c3fedaff7734482a6b3d043c8a420c5fa2726768e5c6d71fdd48b  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
