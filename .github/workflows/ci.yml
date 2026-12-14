@@ -48,3 +48,24 @@ jobs:
         with:
           name: release
           path: dist/
+
+  # The release-only installs the publish workflows pin are not exercised by the jobs above.
+  # This job reads the pins out of those workflow files and checks them here, on an
+  # unprivileged runner: no OIDC, no publishing, and the check fails if either pin drifts.
+  pin-check:
+    name: Pinned publishing tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The pinned npm resolves on the registry
+        run: |
+          NPM_VERSION=$(grep -oE 'npm install -g npm@[0-9.]+' .github/workflows/publish-npm.yml | grep -oE '[0-9.]+$')
+          echo "npm@${NPM_VERSION}"
+          npm view "npm@${NPM_VERSION}" version dist.integrity
+      - name: The pinned mcp-publisher archive matches its checksum
+        run: |
+          URL=$(grep -oE 'https://[^"]*mcp-publisher[^"]*\.tar\.gz' .github/workflows/publish-mcp.yml | head -1)
+          EXPECTED=$(grep -oE '[a-f0-9]{64}  mcp-publisher\.tar\.gz' .github/workflows/publish-mcp.yml | head -1)
+          echo "${URL}"
+          curl -fsSL -o mcp-publisher.tar.gz "${URL}"
+          echo "${EXPECTED}" | sha256sum -c -
