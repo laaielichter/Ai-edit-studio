@@ -99,7 +99,7 @@ No other editor was installed or timed for it.
 | 53 | The tool stops being developed | OpenCut classic, archived (GitHub) | 🟡 open source and documented, one maintainer |
 | 54 | The renderer of an "open" tool is closed | OpenEdit (GitHub) | ✅ FFmpeg, all code here |
 | 55 | Rendering through a browser is slow | Remotion [19] | ✅ FFmpeg directly |
-| 56 | A program needs a heavy computer | Resolve (forums) | 🟡 works on 2 cores; 4K is slow without a graphics card |
+| 56 | A program needs a heavy computer | Resolve (forums) | 🟡 works on 2 cores; 4K is slow without a graphics card ([measured](BENCHMARKS.md)) |
 
 ### Agents
 

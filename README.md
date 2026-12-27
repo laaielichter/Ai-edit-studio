@@ -287,8 +287,8 @@ The server binds to `127.0.0.1:32146` only (`GAME_TRAILER_STUDIO_PORT` to change
   Formats the browser cannot play (e.g. some MKV/HEVC) still edit fine; watch the rendered preview.
 - Timelines from and to other editors were tested with reference libraries and Apple's DTD, not inside Premiere, Resolve or
   Final Cut Pro. Effects and grades of other editors do not come along.
-- Speed on NVIDIA cards has not been measured yet, and the AMD and Intel encoders were not tried on such a card
-  ([BENCHMARKS.md](BENCHMARKS.md)).
+- A graphics card only speeds up the encoding: on an RTX 5080 a final render was 2.5 to 3 times as fast as in software, a
+  preview was not faster. AMD, Intel and Apple encoders were not timed ([BENCHMARKS.md](BENCHMARKS.md)).
 - SDR / H.264 output; 4K is Lanczos upscaling, not AI detail.
 - Beta: not yet verified by many outside users. Bug reports are welcome as GitHub issues.
 

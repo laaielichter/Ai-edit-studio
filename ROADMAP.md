@@ -7,8 +7,9 @@ asking. Why these priorities: [COMPETITION.md](COMPETITION.md). Measurements: [B
 
 ## Next, in this order
 
-1. **Measure on Windows with an NVIDIA card**: `node tools/benchmark.mjs --out rtx5080.json`, then decide where
-   hardware decoding pays off. Needs that PC. The AMD and Intel encoders need such a card too.
+1. **Use more of the graphics card.** Measured on an RTX 5080: final renders are 2.5 to 3 times as fast, but the encoder is
+   at most half busy and the decoder does nothing. Try hardware decoding for 4K, always with the software way as fallback,
+   and keep it only if the benchmark gets faster with 0 wrong frames. AMD and Intel encoders still need timing.
 2. **Search the picture.** Needs a local vision model as an optional install, like whisper.cpp now. Check licence,
    size and speed on a normal PC first. Without it, no claim of "understanding" the picture.
 3. **Nested timelines.** Large: it touches the edit model, the renderer, the history and every tool. Write the model down
@@ -43,7 +44,7 @@ issue that somebody claimed.
 | 20 | Versions | ✅★ | Revisions, diff, restore, copies, merge. 🟡 no visual diff in one step |
 | 21 | Timeline | 🟡★ | Frame exact, ripple, snapping, protection, stop and resume, camera points. No nesting, no keyframes for other settings |
 | 22 | Proxies | 🟡 | `studio_proxies`, on request. Not automatic, 8K not tested |
-| 23 | Hardware | 🟡★ | NVENC by itself; AMD, Intel and Apple on request; always a fallback. No hardware decoding, not measured on real cards |
+| 23 | Hardware | 🟡★ | NVENC by itself; AMD, Intel and Apple on request; always a fallback. NVENC measured on an RTX 5080. No hardware decoding; AMD, Intel and Apple not timed |
 | 24 | Exchange | ✅★ | OTIO, FCPXML, XML and EDL in; OTIO, FCPXML, EDL, CSV, SRT and VTT out. Round trips tested; not opened in the real editors |
 | 25 | One click | ✅ | `studio_auto_edit`, or a recipe |
 

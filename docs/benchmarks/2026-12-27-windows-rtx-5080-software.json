@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "version": "0.18.0",
+  "at": "2026-12-27T05:52:05.174Z",
+  "quick": false,
+  "machine": {
+    "cpu": "AMD Ryzen 9 7950X3D 16-Core Processor",
+    "cores": 32,
+    "ramGiB": 63,
+    "os": "Windows_NT x64",
+    "node": "v24.19.0",
+    "ffmpeg": "ffmpeg version 9.0.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "encoder": "libx264 (software)",
+    "note": "Run with AI_EDIT_STUDIO_ENCODER=software. The benchmark of 0.18.0 wrote NVENC in \"encoder\" by mistake; corrected here, the results are untouched."
+  },
+  "results": [
+    {
+      "group": "start",
+      "name": "server ready after launch, median of 5",
+      "value": 102.03,
+      "unit": "ms",
+      "p95": 109.97
+    },
+    {
+      "group": "import",
+      "name": "1080p60 gameplay, 20 s: project with 3 shots",
+      "value": 106.43,
+      "unit": "ms"
+    },
+    {
+      "group": "preview",
+      "name": "1080p60 gameplay: from \"create\" to a finished rendered preview",
+      "value": 2.54,
+      "unit": "s",
+      "note": "19.4 s of edit"
+    },
+    {
+      "group": "analysis",
+      "name": "1080p60 gameplay: scenes, motion and sound",
+      "value": 1.69,
+      "unit": "s",
+      "note": "11.84x real time"
+    },
+    {
+      "group": "render",
+      "name": "1080p60 gameplay → landscape (1080p60)",
+      "value": 15.63,
+      "unit": "s",
+      "note": "1.24x real time"
+    },
+    {
+      "group": "import",
+      "name": "4K60 gameplay, 8 s: project with 3 shots",
+      "value": 117.47,
+      "unit": "ms"
+    },
+    {
+      "group": "preview",
+      "name": "4K60 gameplay: from \"create\" to a finished rendered preview",
+      "value": 2.4,
+      "unit": "s",
+      "note": "7.4 s of edit"
+    },
+    {
+      "group": "analysis",
+      "name": "4K60 gameplay: scenes, motion and sound",
+      "value": 3.23,
+      "unit": "s",
+      "note": "2.48x real time"
+    },
+    {
+      "group": "render",
+      "name": "4K60 gameplay → uhd (2160p60)",
+      "value": 22.85,
+      "unit": "s",
+      "note": "0.32x real time"
+    },
+    {
+      "group": "render",
+      "name": "200 shots, 720p30 preview",
+      "value": 15.34,
+      "unit": "s",
+      "note": "13.46x real time"
+    },
+    {
+      "group": "precision",
+      "name": "200 cuts: frames that are not the planned source frame",
+      "value": 0,
+      "unit": "of 6197",
+      "note": "largest error 0 frame(s)"
+    },
+    {
+      "group": "precision",
+      "name": "200 cuts: length of the file against the plan",
+      "value": -0.07,
+      "unit": "frames"
+    },
+    {
+      "group": "sync",
+      "name": "sound against picture at 206 flashes, median",
+      "value": 14.81,
+      "unit": "ms",
+      "note": "p95 16.31 ms; one frame is 33.3 ms"
+    },
+    {
+      "group": "sync",
+      "name": "drift: last third minus first third of the edit",
+      "value": 0.29,
+      "unit": "ms"
+    },
+    {
+      "group": "editing",
+      "name": "200 shots: one trim, saved as a revision, median of 20",
+      "value": 33.06,
+      "unit": "ms",
+      "p95": 61.97
+    },
+    {
+      "group": "editing",
+      "name": "200 shots: dry run with full timeline and review, median of 20",
+      "value": 31.9,
+      "unit": "ms",
+      "p95": 33.26
+    },
+    {
+      "group": "interchange",
+      "name": "200 shots: FCPXML out and back in as a new project",
+      "value": 150.09,
+      "unit": "ms",
+      "note": "200 shots, length differs 0 ms"
+    },
+    {
+      "group": "recovery",
+      "name": "stop a running render: from the call until the engine is free",
+      "value": 253.22,
+      "unit": "ms"
+    },
+    {
+      "group": "recovery",
+      "name": "server killed during a render: restarted and rendering again",
+      "value": 142.65,
+      "unit": "ms",
+      "note": "status after restart: interrupted"
+    },
+    {
+      "group": "tracking",
+      "name": "10 s of 720p, one subject",
+      "value": 702.4,
+      "unit": "ms",
+      "note": "confidence high"
+    },
+    {
+      "group": "tracking",
+      "name": "distance to the real middle of the subject, median",
+      "value": 1.74,
+      "unit": "px",
+      "note": "p95 4.05 px in a 1280 px wide picture"
+    },
+    {
+      "group": "long",
+      "name": "60-minute recording (360p): full analysis",
+      "value": 12.69,
+      "unit": "s",
+      "note": ""
+    },
+    {
+      "group": "long",
+      "name": "two cameras of 5 minutes, synchronised by sound",
+      "value": 0.3,
+      "unit": "s",
+      "note": "offset 12.36 s, really 12.34 s"
+    },
+    {
+      "group": "agent",
+      "name": "full tool list (71 tools)",
+      "value": 89923,
+      "unit": "bytes",
+      "note": "about 22.5k tokens at 4 bytes per token"
+    },
+    {
+      "group": "agent",
+      "name": "core tool list (AI_EDIT_STUDIO_TOOLS=core, 30 tools)",
+      "value": 47276,
+      "unit": "bytes",
+      "note": "about 11.8k tokens"
+    },
+    {
+      "group": "agent",
+      "name": "answer of studio_edit for 200 shots",
+      "value": 1146,
+      "unit": "bytes",
+      "note": "the whole project is 117213"
+    },
+    {
+      "group": "agent",
+      "name": "calls from raw footage to checked file (create, auto_edit, wait, check)",
+      "value": 4,
+      "unit": "calls",
+      "note": "plus one wait per 280 s of rendering"
+    }
+  ],
+  "notRun": []
+}

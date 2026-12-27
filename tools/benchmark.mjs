@@ -13,7 +13,7 @@ const outFile = process.argv.includes('--out') ? path.resolve(process.argv[proce
 const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'aes-bench-'))), port = 33000 + Math.floor(Math.random() * 900);
 Object.assign(process.env, { GAME_TRAILER_STUDIO_DATA_ROOT: path.join(dir, 'data'), GAME_TRAILER_STUDIO_ALLOW_CUSTOM_DRIVE: '1', GAME_TRAILER_STUDIO_PORT: String(port) });
 await fs.mkdir(process.env.GAME_TRAILER_STUDIO_DATA_ROOT, { recursive: true });
-const { findFfmpegTools, inspectFfmpeg } = await import('../src/ffmpeg.mjs');
+const { findFfmpegTools, inspectFfmpeg, HARDWARE_ENCODERS } = await import('../src/ffmpeg.mjs');
 const { agentTools, toolsForProfile, compactProject, STUDIO_VERSION } = await import('../src/agent-tools.mjs');
 const tools = findFfmpegTools(), sleep = ms => new Promise(r => setTimeout(r, ms)), r2 = n => Math.round(n * 100) / 100;
 const ff = args => { const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-y', ...args], { maxBuffer: 1 << 30 }); if (r.status !== 0) throw new Error(String(r.stderr).slice(-600)); return r.stdout; };
@@ -66,7 +66,7 @@ function numbersOf(file) {
 
 try {
   const info = await inspectFfmpeg({ smokeTest: true });
-  const machine = { cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length, ramGiB: Math.round(os.totalmem() / 1024 ** 3), os: `${os.type()} ${os.arch()}`, node: process.version, ffmpeg: info.version, encoder: info.capabilities.nvencReady ? 'NVENC' : 'libx264 (software)' };
+  const machine = { cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length, ramGiB: Math.round(os.totalmem() / 1024 ** 3), os: `${os.type()} ${os.arch()}`, node: process.version, ffmpeg: info.version, encoder: HARDWARE_ENCODERS[info.encoder]?.name ?? 'libx264 (software)' };
   console.log(`AI Edit Studio ${STUDIO_VERSION} · ${JSON.stringify(machine)}\n`);
 
   // --- start
@@ -91,7 +91,8 @@ try {
     await fs.rm(file, { force: true });
   }
   if (quick) skip('render', '4K60 gameplay', '--quick');
-  if (!info.capabilities.nvencReady) skip('render', 'NVENC / NVDEC / CUDA encoding and VRAM use', `no NVIDIA encoder here: ${String(info.nvencError ?? '').split('\n')[0].slice(0, 120)}`);
+  if (info.encoder === 'libx264') skip('render', 'encoding on a graphics card', info.capabilities.nvencReady ? 'software encoding was chosen' : `no NVIDIA encoder here: ${String(info.nvencError ?? '').split('\n')[0].slice(0, 120)}`);
+  skip('render', 'decoding on a graphics card', 'the renderer decodes on the processor');
 
   // --- frame accuracy, drift and sync through many cuts
   const coded = path.join(dir, 'coded.mp4'), shots = quick ? 40 : 200; await numbered(coded, quick ? 120 : 420);

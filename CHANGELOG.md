@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Measured on a real graphics card.** On a Windows PC with an RTX 5080, final renders were 2.5 times (1080p60) and 3 times
+  (4K60) as fast as with the software encoder; previews were not faster. 0 of 6197 frames wrong. All numbers and the limits:
+  [BENCHMARKS.md](BENCHMARKS.md).
+- The benchmark names the encoder it really used. A run with `AI_EDIT_STUDIO_ENCODER=software` said NVENC.
+
 ## 0.18.0 — camera points (71 tools)
 
 - **Move and zoom freely inside a shot** (Shot tab → Camera points, edit field `camera`). Put the playhead somewhere, choose
