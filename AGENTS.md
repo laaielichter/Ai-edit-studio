@@ -27,7 +27,7 @@ Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your n
 - `NESTED_SHORTER` from a render: the inside became shorter than the clip that shows it. `action:"update"` fits the clip. `unnest` takes it apart.
 - Nest when a part has its own life: used in several videos, handed to another agent, or changed as a whole. Not to tidy up five shots.
 - HDR sources (`hdr:"hlg"|"pq"` in `studio_timeline`) are turned into SDR by themselves. Do not add a grade to "fix" them first: look.
-- HDR out: `studio_render {formats:["hdr"|"hdr4k"|"verticalhdr"]}`, next to a normal format, never in place of it: many screens and apps
+- HDR out: `studio_render {formats:["hdr"|"hdr4k"|"verticalhdr"|"hdr10"]}`, next to a normal format, never in place of it: many screens and apps
   only show SDR. It takes about three times as long. Worth it when a source has `hdr`; SDR footage looks the same as in the normal export.
 - A mask moves with `mask:{shape:"ellipse"|"rect", keys:[[second, x, y, w, h], …]}`, in the seconds of the layer.
 
@@ -310,7 +310,7 @@ and can make A/B projects with the other hooks (`variants:true`). Every step is 
    render → `studio_render {formats:[…]}` — widescreen `hd` (720p), `landscape` (1080p), `qhd` (1440p), `uhd` (4K),
    `ultrawide` (21:9, 2560×1080, fills the frame); 9:16 `vertical720`, `vertical`, `vertical1440`, `vertical4k`; 1:1
    `square720`, `square`, `square1440`; 4:5 `portrait720`, `portrait`, `portrait1440`; `whatsapp` (720p, ≤ 16 MiB);
-   10-bit HDR `hdr`, `hdr4k`, `verticalhdr`.
+   10-bit HDR `hdr`, `hdr4k`, `verticalhdr` (HLG) and `hdr10` (4K, PQ).
 8. Need a variant? `studio_duplicate` gives a sandbox or a vertical cut next to the master.
 9. Reuse a look: `studio_style {action:"save", name, projectId}` / `{action:"apply", name, projectId, revision}` / `{action:"list"}` —
    the same named styles the editor shows. Captions from disk: `studio_captions_import {projectId, revision, file, sourceIndex}`, an SRT or a WebVTT file.

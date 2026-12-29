@@ -9,7 +9,9 @@ met de oude naam. De GitHub-repository is niet hernoemd.
 
 - **Geen betaalde onderdelen, geen sleutel, geen account** — muziek wordt op je eigen computer gemaakt en niets vraagt om geld.
 - **Ook je agent kan gratis** — gebruik een model op je eigen computer (Ollama, LM Studio), zie [INTEGRATIONS.md](INTEGRATIONS.md).
-- **HDR in 10 bit tot het eind** — ook voor gestabiliseerde shots en montages in montages.
+- **HDR in 10 bit tot het eind** — ook voor gestabiliseerde shots en montages in montages. Nieuw: HDR10 in 4K voor tv's.
+- **Kloppende kleuren** — foto's, telefoonclips en oude opnames krijgen naast elkaar dezelfde kleuren, met elke FFmpeg, en de beelden
+  die je agent bekijkt laten de kleuren van de video zien.
 
 ## Director 0.20 — montages in montages, HDR erin en eruit
 

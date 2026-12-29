@@ -40,10 +40,14 @@ function outputPartialPath(output) {
 }
 
 /** HEVC Main 10 with the tags and headers players need to switch to HDR (hvc1: Apple devices play it too). */
-const HDR_ENCODER = ['-c:v', 'libx265', '-preset', 'medium', '-crf', '17', '-profile:v', 'main10', '-tag:v', 'hvc1', '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', '-color_range', 'tv',
-  '-x265-params', 'log-level=error:repeat-headers=1:hrd=1:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc:range=limited:atc-sei=18:vbv-maxrate=60000:vbv-bufsize=60000'];
+// HDR10 says which screen the picture was made for (P3 colours, 1000 nits); how bright the content gets is left unknown (0,0).
+const hdrEncoder = kind => {
+  const trc = kind === 'pq' ? 'smpte2084' : 'arib-std-b67';
+  return ['-c:v', 'libx265', '-preset', 'medium', '-crf', '17', '-profile:v', 'main10', '-tag:v', 'hvc1', '-color_primaries', 'bt2020', '-color_trc', trc, '-colorspace', 'bt2020nc', '-color_range', 'tv',
+    '-x265-params', `log-level=error:repeat-headers=1:hrd=1:colorprim=bt2020:transfer=${trc}:colormatrix=bt2020nc:range=limited:${kind === 'pq' ? 'hdr10=1:hdr10-opt=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=0,0' : 'atc-sei=18'}:vbv-maxrate=60000:vbv-bufsize=60000`];
+};
 function encoderArguments(info, preview, maxBytes, duration, hdr = false) {
-  if (hdr) return [...HDR_ENCODER, '-pix_fmt', 'yuv420p10le'];
+  if (hdr) return [...hdrEncoder(hdr), '-pix_fmt', 'yuv420p10le'];
   const kbps = maxBytes ? Math.min(2400, Math.max(180, Math.floor(maxBytes * 0.80 * 8 / duration / 1000 - 128))) : null;
   if (info.encoder === 'libx264' && !info.capabilities.libx264) throw new StudioError('ENCODER_MISSING', 'FFmpeg has no working hardware encoder and no libx264.');
   return [...encoderOptions(info.encoder, { preview, kbps }), '-pix_fmt', 'yuv420p'];
@@ -56,7 +60,8 @@ import { regionFilter, regionsForFrame, framingMap, timelineRanges, maskText, ma
 export { filterColors };
 import { buildAss, fontFamily } from './captions-ass.mjs';
 import { COMIC_COLOURS, effectLines, withGrades } from './effects.mjs';
-import { fromHdr, hdrGraph, hdrKind, hlgAss, hlgFilterLut, hlgLut, inTenBit, toHlg } from './hdr.mjs';
+import { safeChain, safeGraph, to709 } from './matrix.mjs';
+import { fromHdr, hdrGraph, hdrKind, hlgAss, hlgFilterLut, hlgLut, inTenBit, toExport, toHlg } from './hdr.mjs';
 import { normalizeEffects, resolveEffects } from '../public/effects.js';
 
 /** Characters per line of burned-in text; studio_watch draws the same lines to measure where they land. */
@@ -154,10 +159,12 @@ const monitorStates = t => (t.framing === 'fill'
   : [{ cover: false }]);
 
 const isStill = file => /\.(png|jpe?g|webp)$/i.test(file ?? '');
-/** The filter graph of (a part of) the edit. `hdr`: the same edit as an HDR picture (HLG, 10 bit). */
+/** The filter graph of (a part of) the edit. `hdr`: the same edit as an HDR picture (10 bit), HLG or with 'pq' HDR10. */
 export function buildFilter(plan, options) {
   const graph = sdrGraph(plan, options);
-  return options.hdr && !['audio', 'clipaudio'].includes(options.stage) ? hdrGraph(graph, options) : graph;
+  if (!options.hdr || ['audio', 'clipaudio'].includes(options.stage)) return ['audio', 'clipaudio'].includes(options.stage) ? graph : safeGraph(graph);
+  const deep = hdrGraph(graph, options), last = toExport(options.hdr);
+  return last ? `${deep.replace('[vout]', '[vhlg]').replace(/;?\s*$/, '')};\n[vhlg]null${last}[vout];\n` : deep;
 }
 function sdrGraph(plan, {
   width,
@@ -201,6 +208,7 @@ function sdrGraph(plan, {
     let videoInput = `${videoInputs[index]}:v:0`;
     // In an HDR export an SDR shot gets its colour settings first, exactly as in the normal export, and is converted after them.
     if (clip.hdr) { lines.push(`[${videoInput}]${(hdr ? toHlg : fromHdr)(clip.hdr)}null[sdr${index}]`); videoInput = `sdr${index}`; }
+    else if ((cinematic || clip.stabilize > 0) && to709(clip.matrix, { still: isStill(clip.source) })) { lines.push(`[${videoInput}]${to709(clip.matrix, { still: isStill(clip.source) })}null[sdr${index}]`); videoInput = `sdr${index}`; }
     if (cinematic) {
       // Feather a three-frame temporal blend over the instrument area only.
       // The source-time cutoff excludes the exterior camera at the end.
@@ -222,7 +230,8 @@ function sdrGraph(plan, {
     }
     const lutOf = file => `lut3d=file='${filterPath(file)}':interp=tetrahedral`;
     const color = clip.colourFile ? [colorFilter({ denoise: clip.denoise }), lutOf(clip.colourFile), colorFilter({ sharpen: clip.sharpen })].filter(Boolean).join(',') : colorFilter(clip, { legacyTemperature });
-    lines.push('[' + videoInput + ']setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (color ? ',' + color : '') + (clip.gradeFile ? `,${lutOf(clip.gradeFile)}` : '') + (hdr && !clip.hdr ? `,${toHlg(null, { still: isStill(clip.source) })}null` : '') + '[timed' + index + ']');
+    const grade = [color, clip.gradeFile && lutOf(clip.gradeFile)].filter(Boolean).join(','), entry = clip.hdr ? '' : to709(clip.matrix, { still: isStill(clip.source) });
+    lines.push('[' + videoInput + ']' + (videoInput.endsWith(':v:0') ? entry : '') + 'setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (grade ? `,${clip.hdr && hdr ? grade : safeChain(grade).chain}` : '') + (hdr && !clip.hdr ? `,${toHlg(null)}null` : '') + '[timed' + index + ']');
     videoInput = 'timed' + index;
     // Insets: parts of the same picture (face cam, map, score) that an upright frame shows a second time.
     const pinned = height > width * 1.1 && !clip.nestedFit ? insets.filter(g => g.sourceIndex === undefined || g.sourceIndex === clip.sourceIndex) : [];
@@ -330,7 +339,8 @@ function sdrGraph(plan, {
       key = `chromakey=color=0x${o.key.slice(1)}:similarity=${(o.keySimilarity ?? 0.3).toFixed(3)}:blend=${(o.keyBlend ?? 0.08).toFixed(3)}${spill},`;
     }
     // For HDR the key is taken from the SDR colours, before they are converted; pictures keep what is see-through.
-    const colours = !hdr ? fromHdr(o.hdr) : o.key ? `${fromHdr(o.hdr)}${key}${toHlg(null, { alpha: true, still: isStill(o.file) })}` : toHlg(o.hdr, { alpha: !o.hdr, still: isStill(o.file) });
+    const entry = o.hdr ? '' : to709(o.matrix, { still: isStill(o.file), alpha: true });
+    const colours = !hdr ? fromHdr(o.hdr) || entry : o.key ? `${fromHdr(o.hdr) || entry}${key}${toHlg(null, { alpha: true, still: false })}` : entry + toHlg(o.hdr, { alpha: !o.hdr, still: false });
     let chain = `[${overlayInputs[k]}:v:0]${colours}setpts=PTS-STARTPTS,trim=duration=${d.toFixed(3)},fps=${fps},`;
     let x = '0', y = '0', moving = null, placed = false;
     const enable = `enable='between(t,${o.at.toFixed(3)},${(o.at + d).toFixed(3)})'`;
@@ -563,7 +573,7 @@ export function segmentBoundaries(clips, { minSeconds = 30, maxSeconds = 90, max
   segments.push(cur);
   return segments;
 }
-const SEGMENT_VERSION = 'seg-v2';
+const SEGMENT_VERSION = 'seg-v3';
 /**
  * Inputs for a run of clips. Each clip gets its own video input and, when it has sound, its OWN audio-only
  * input (-vn): acrossfade drains a whole group's audio before it can crossfade, and with a shared demuxer
@@ -713,7 +723,7 @@ export async function renderTrailer(plan, {
     throw new StudioError('OUTPUT_EXISTS', `Output already exists; nothing was overwritten: ${finalOutput}`);
   }
 
-  const { width, height } = parseResolution(resolution, preview), into = hdr ? toHlg : fromHdr, pixels = hdr ? 'yuv420p10le' : 'yuv420p';
+  const { width, height } = parseResolution(resolution, preview), into = hdr ? toHlg : fromHdr, fileEntry = video => (hdrKind(video) ? '' : to709(video?.colorSpace)) + into(hdrKind(video)), pixels = hdr ? 'yuv420p10le' : 'yuv420p';
   const outputFps = preview ? 30 : Math.max(24, Math.min(120, Number(fps) || 60));
   const ffmpegInfo = await inspectFfmpeg({ smokeTest: !software, tools });
   if (software) { ffmpegInfo.capabilities.nvencReady = false; ffmpegInfo.encoder = 'libx264'; }
@@ -908,7 +918,7 @@ export async function renderTrailer(plan, {
       const info = await probeMedia(file, tools);
       if (info.duration > 30) throw new StudioError('BRAND_MEDIA_TOO_LONG', 'Brand intro/outro may be at most 30 seconds.');
       const n = Math.max(1, Math.round(info.duration * outputFps)), d = n / outputFps;
-      const graph = `[0:v:0]${into(hdrKind(info.video))}fps=${outputFps},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=${pixels},setpts=PTS-STARTPTS,tpad=stop=-1:stop_mode=clone,trim=end_frame=${n}[vout];`
+      const graph = `[0:v:0]${fileEntry(info.video)}fps=${outputFps},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=${pixels},setpts=PTS-STARTPTS,tpad=stop=-1:stop_mode=clone,trim=end_frame=${n}${toExport(hdr)}[vout];`
         + (info.audio ? `[0:a:0]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=duration=${d.toFixed(6)}[aout]` : `anullsrc=r=48000:cl=stereo,atrim=duration=${d.toFixed(6)}[aout]`);
       const inputArgs = ['-hide_banner', '-nostdin', '-y', '-protocol_whitelist', 'file,pipe', '-i', path.resolve(file)];
       const key = createHash('sha1').update(JSON.stringify([SEGMENT_VERSION, 'brand', graph, path.resolve(file), await stamp(file), videoArgs, outputFps])).digest('hex').slice(0, 24);
@@ -1036,15 +1046,15 @@ export async function renderTrailer(plan, {
         if (!fsSync.existsSync(file)) throw new StudioError('BRAND_MEDIA_MISSING', `Brand intro/outro not found: ${file}`);
         const info = await probeMedia(file, tools);
         if (info.duration > 30) throw new StudioError('BRAND_MEDIA_TOO_LONG', 'Brand intro/outro may be at most 30 seconds.');
-        parts.push({ file, hdr: hdrKind(info.video), duration: info.duration, hasAudio: Boolean(info.audio), role: file === intro ? 'intro' : 'outro' });
+        parts.push({ file, entry: fileEntry(info.video), duration: info.duration, hasAudio: Boolean(info.audio), role: file === intro ? 'intro' : 'outro' });
       }
-      const order = [parts.find(p => p.role === 'intro'), { file: partial, hasAudio: true, duration: plan.actualDuration }, parts.find(p => p.role === 'outro')].filter(Boolean);
+      const order = [parts.find(p => p.role === 'intro'), { file: partial, entry: into(hdr === 'pq' ? 'pq' : hdr ? 'hlg' : null), hasAudio: true, duration: plan.actualDuration }, parts.find(p => p.role === 'outro')].filter(Boolean);
       introSeconds = order[0].file === partial ? 0 : order[0].duration;
       const wrapArgs = ['-hide_banner', '-nostdin', '-n'];
       order.forEach(p => wrapArgs.push('-protocol_whitelist', 'file,pipe', '-i', p.file));
-      const chains = order.map((p, i) => `[${i}:v:0]${into(p.hdr)}fps=${outputFps},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=${pixels},setpts=PTS-STARTPTS[w${i}];`
+      const chains = order.map((p, i) => `[${i}:v:0]${p.entry}fps=${outputFps},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=${pixels},setpts=PTS-STARTPTS[w${i}];`
         + (p.hasAudio ? `[${i}:a:0]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[x${i}]` : `anullsrc=r=48000:cl=stereo,atrim=duration=${p.duration.toFixed(3)}[x${i}]`));
-      const graph = `${chains.join(';')};${order.map((_, i) => `[w${i}][x${i}]`).join('')}concat=n=${order.length}:v=1:a=1[vw][aw]`;
+      const graph = `${chains.join(';')};${order.map((_, i) => `[w${i}][x${i}]`).join('')}concat=n=${order.length}:v=1:a=1[vc][aw];[vc]null${toExport(hdr)}[vw]`;
       await runProcess(tools.ffmpeg, [...wrapArgs, '-filter_complex', graph, '-map', '[vw]', '-map', '[aw]',
         ...encoderArguments(ffmpegInfo, preview, maxBytes, order.reduce((t, p) => t + p.duration, 0), hdr),
         '-c:a', 'aac', '-b:a', maxBytes ? '128k' : '256k', '-ar', '48000', '-movflags', '+faststart', wrapped], { timeoutMs: 2 * 60 * 60_000 });
@@ -1100,7 +1110,7 @@ export async function renderTrailer(plan, {
     width: verified.video.width,
     height: verified.video.height,
     fps: verified.video.fps,
-    encoder: hdr ? 'libx265' : HARDWARE_ENCODERS[ffmpegInfo.encoder]?.codec ?? 'libx264', ...(hdr ? { hdr: 'hlg' } : {}),
+    encoder: hdr ? 'libx265' : HARDWARE_ENCODERS[ffmpegInfo.encoder]?.codec ?? 'libx264', ...(hdr ? { hdr: hdr === 'pq' ? 'pq' : 'hlg' } : {}),
     audioMix: 'normalised-before-gain-v3',
     finishing: { ...finish, colourFile: undefined },
     captionCount: mappedCaptions.length, textCount: textFiles.length, introSeconds, segments: segmentReport ? { count: segmentReport.count, reused: segmentReport.reused, rendered: segmentReport.rendered } : null, captionAnimation: assFile ? captionAnimation : 'none', chapters: chapterList,

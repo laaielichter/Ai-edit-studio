@@ -12,8 +12,8 @@ asking. Why these priorities: [COMPETITION.md](COMPETITION.md). Measurements: [B
    and keep it only if the benchmark gets faster with 0 wrong frames. AMD and Intel encoders still need timing.
 2. **Search the picture.** Needs a local vision model as an optional install, like whisper.cpp now. Check licence,
    size and speed on a normal PC first. Without it, no claim of "understanding" the picture.
-3. **HDR: the last steps.** Export in 10-bit HLG is in since 0.20, since 0.22 also for stabilised shots and nested edits. Still to do:
-   HDR10 (PQ) out, hardware encoders for HEVC, and a preview in HDR.
+3. **HDR: the last steps.** Export in 10-bit HLG is in since 0.20, since 0.22 also for stabilised shots and nested edits. HDR10 (PQ) is in too. Still to do:
+   hardware encoders for HEVC, and a preview in HDR.
 
 Open issues for contributors are on [GitHub](https://github.com/laaielichter/Ai-edit-studio/issues). Do not take an
 issue that somebody claimed.
@@ -31,7 +31,7 @@ issue that somebody claimed.
 | 7 | Subject tracking | ✅★ | `studio_track_subject`: area, crop or the mask of an effect follows. 🟡 no outline of a person, no correcting of single keyframes |
 | 8 | Reframing | ✅★ | Follows motion or the subject you point at; face cam, map or score on top (`insets`). a still HUD is found by itself |
 | 9 | B-roll | 🟡 | By file name and calm stretches. Not by picture |
-| 10 | Colour | ✅★ | Matching, LUTs in and out, white balance, scopes with a skin line, curves, eight colour families, wheels, masks, layers, HDR in and out (HLG, 10 bit). 🟡 no nodes, normal exports 8 bit, no PQ out |
+| 10 | Colour | ✅★ | Matching, LUTs in and out, white balance, scopes with a skin line, curves, eight colour families, wheels, masks, layers, HDR in and out (HLG and HDR10, 10 bit). 🟡 no nodes, normal exports 8 bit, no Dolby Vision out |
 | 11 | Sound repair | ✅★ | Noise, hum, clicks, clipping, levels, room echo |
 | 12 | Sound design | 🟡 | Local effects on cuts, titles and zooms. Not on what happens in the picture |
 | 13 | Game trailers | 🟡 | Recipe, template, story documents. No recognition of game events |

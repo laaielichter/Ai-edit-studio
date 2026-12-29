@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.0 — free, all of it, and 10 bit to the end (73 tools)
+## 0.22.0 — free, all of it, true colours and HDR10 (73 tools)
 
 - **Everything is free.** The one part that needed a paid account, online music by ElevenLabs, is gone: `studio_music` has no
   `elevenlabs` and `provider` action any more and says what to use instead. Composing on your own computer and your own files work as before,
@@ -10,6 +10,15 @@
 - **HDR export, 10 bit to the end**: stabilised HDR shots and nested edits with HDR footage keep their 10 bits and their highlights. They
   used to go in as 8-bit or normal pictures, which could show steps in a sky. Without vid.stab in FFmpeg a stabilised HDR shot is still
   worked out in 8 bit, and the render says so.
+- **HDR10 export** (`hdr10`, or "HDR10 4K (PQ)" in the Export tab): 4K, 10 bit, PQ, with the mastering facts a TV asks for, for players
+  that don't take HLG. Same colours as the normal export, same highlights as the HLG one.
+- **The same colours from every source, with every FFmpeg.** Fixed: photos, footage in BT.601, looks, LUTs and white balance came out a
+  little off with FFmpeg 6 and older, and footage without a colour label with FFmpeg 7 and newer (red 192 became 173 when it stood next to
+  labelled footage). Every source is now brought to BT.709 once and every colour filter has its matrix stated. A new test puts one colour
+  through six kinds of files and compares the pixels.
+- Fixed: frames, storyboards, thumbnails and covers (JPEG) showed reds about 10 of 255 too dark, so an agent judging colour looked at
+  the wrong one. Frames of a project that were already stored change when they are made again.
+- Projects from before this version keep working; add the footage again to have its colour label read.
 - Fixed: publishing the website could fail because GitHub lists an upload a little later than it was made.
 
 ## 0.20.0 — edits inside edits, HDR in and out, masks that move (73 tools)

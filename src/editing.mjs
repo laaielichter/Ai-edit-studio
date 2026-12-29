@@ -28,6 +28,7 @@ export const EXPORT_PRESETS = Object.freeze({
   hdr: { name: 'HDR 1080p (HLG, 10 bit)', resolution: '1920x1080', fps: 60, hdr: true },
   hdr4k: { name: 'HDR 4K (HLG, 10 bit)', resolution: '3840x2160', fps: 60, hdr: true },
   verticalhdr: { name: 'Vertical HDR (HLG, 10 bit)', resolution: '1080x1920', fps: 30, vertical: true, hdr: true },
+  hdr10: { name: 'HDR10 4K (PQ, 10 bit)', resolution: '3840x2160', fps: 60, hdr: 'pq' },
   whatsapp: { name: 'WhatsApp', resolution: '1280x720', fps: 30, maxBytes: 16 * 1024 ** 2 },
 });
 /** Master formats (the main widescreen render) and the sizes offered for social formats. */
@@ -45,7 +46,7 @@ export function previewShape(format) {
   if (/^vertical/.test(format)) return 'vertical';
   return 'landscape';
 }
-export const MAX_EXPORT_FORMATS = 16;
+export const MAX_EXPORT_FORMATS = 17;
 export const DEFAULT_EXPORT_FORMATS = Object.freeze(['landscape', 'vertical', 'whatsapp']);
 
 function bounded(value, fallback, min, max, name) {
@@ -206,7 +207,7 @@ export function validateClips(rows, sources) {
       id, label: text(row.label, 60),
       ...normalizeTransform(row), ...normalizeTransition(index === 0 ? {} : row), ...normalizeColor(row),
       sourceIndex, source: source.file, sourceName: path.basename(source.file),
-      start, end, duration, speed, gain, sourceDuration: end - start, hasAudio: Boolean(source.hasAudio), ...(source.hdr ? { hdr: source.hdr } : {}), ...(audioShift && index ? { audioShift } : {}), ...(stabilize ? { stabilize } : {}), ...(row.locked === true ? { locked: true } : {}), ...(typeof row.follow === 'string' && /^[a-z0-9]{1,24}$/.test(row.follow) && row.framing === 'fill' ? { follow: row.follow } : {}), ...cameraOf(row, index), ...gradeOf(row, index),
+      start, end, duration, speed, gain, sourceDuration: end - start, hasAudio: Boolean(source.hasAudio), ...(source.hdr ? { hdr: source.hdr } : source.video?.colorSpace !== undefined ? { matrix: source.video.colorSpace } : {}), ...(audioShift && index ? { audioShift } : {}), ...(stabilize ? { stabilize } : {}), ...(row.locked === true ? { locked: true } : {}), ...(typeof row.follow === 'string' && /^[a-z0-9]{1,24}$/.test(row.follow) && row.framing === 'fill' ? { follow: row.follow } : {}), ...cameraOf(row, index), ...gradeOf(row, index),
       timelineStart: timeline, order: index + 1,
     };
     clip.overlap = index === 0 ? 0 : overlapOf(clips[index - 1], clip);

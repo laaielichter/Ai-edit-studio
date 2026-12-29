@@ -401,6 +401,7 @@ export const NL = {
  "Callout": "Pop-up",
  "Progress bar": "Voortgangsbalk",
  "10 bit, for HDR screens · slower": "10 bit, voor HDR-schermen · trager",
+ "HDR10 4K (PQ)": "HDR10 4K (PQ)", "for TVs and players that ask for HDR10 · slow": "voor tv's en spelers die om HDR10 vragen · traag",
  "Audio stems": "Audiostems",
  "dialogue, voice, music, effects, mix · WAV": "dialoog, voice-over, muziek, effecten, mix · WAV",
  "⇆ Compare last two renders": "⇆ Laatste twee renders vergelijken",

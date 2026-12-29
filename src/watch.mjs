@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { endWithJob, jobStopped, killProcess } from './process.mjs';
 import { StudioError } from './paths.mjs';
+import { JPEG } from './matrix.mjs';
 import { findFfmpegTools } from './ffmpeg.mjs';
 import { captionDrawStyle, textDrawStyle, fixedDrawStyle, captionWrapMax, textWrapMax, wrapLines, filterPath, filterColors } from './render.mjs';
 import { buildAss } from './captions-ass.mjs';
@@ -662,7 +663,7 @@ export async function proofSheet({ before, after, times, output, vertical = fals
   };
   cols.forEach((t, k) => tile(before, t.before, 'before', k));
   cols.forEach((t, k) => tile(after, t.after, 'after', k));
-  parts.push(`${cells.map(c => c.name).join('')}xstack=inputs=${cells.length}:layout=${cells.map(c => `${c.x}_${c.y}`).join('|')}[out]`);
+  parts.push(`${cells.map(c => c.name).join('')}xstack=inputs=${cells.length}:layout=${cells.map(c => `${c.x}_${c.y}`).join('|')}${JPEG}[out]`);
   await fs.mkdir(path.dirname(output), { recursive: true });
   const { err } = await capture(tools, [...args, '-filter_complex', parts.join(';'), '-map', '[out]', '-frames:v', '1', '-q:v', '4', output], { maxBytes: 1024, timeoutMs: 120_000 });
   try { await fs.access(output); } catch { throw new StudioError('WATCH_PROOF', `The before/after sheet could not be made. ${err}`.trim()); }

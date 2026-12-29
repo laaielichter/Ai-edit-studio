@@ -3,6 +3,14 @@
 The highlights per version, newest first. The [README](../README.md) has the newest one, and every change is in the
 [CHANGELOG](../CHANGELOG.md).
 
+## 0.22 — free, all of it, true colours and HDR10
+
+- **No paid parts, no key, no account** — the paid online music is gone; composing on your own computer stays. Your agent can run on a
+  free model on your own computer too.
+- **HDR10 in 4K for TVs**, next to HLG, and 10 bit to the end for stabilised shots and nested edits.
+- **True colours** — photos, phone clips and old footage get the same colours next to each other, with every FFmpeg, and the frames your
+  agent looks at show the colours of the video.
+
 ## 0.20 — edits inside edits, and HDR in and out
 
 - **An edit in an edit** — shots become one clip that you can open again, or a whole other project becomes a clip. Every format

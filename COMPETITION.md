@@ -127,7 +127,7 @@ No other editor was installed or timed for it.
 | 66 | A nested sequence made for 16:9 is only cropped in a 9:16 version | own reasoning, not measured in other editors | ★ the shots inside are framed again for every format |
 | 67 | An agent that tidies up a part must work in the whole timeline | own test | ★ a nested edit is a project: another agent can work on it, with its own history |
 | 68 | HDR from a phone looks grey or is refused | own test (refused until 0.19) | ✅ HLG and PQ become SDR by themselves |
-| 69 | HDR export: white titles that blind, colours that shift from the SDR version | own test | ✅ 10-bit HLG; texts and SDR footage keep the look of the normal export; 🟡 no PQ out |
+| 69 | HDR export: white titles that blind, colours that shift from the SDR version | own test | ✅ 10-bit HLG, or HDR10 (PQ) in 4K; texts and SDR footage keep the look of the normal export |
 
 ## Matrix
 
@@ -153,7 +153,7 @@ you rely on it. A `?` means: not found, not "no". No product in this table excep
 | SynthCut | yes | yes (GPL) | ? | yes | OTIO | MCP |
 | **AI Edit Studio 0.20** | yes | yes (MIT) | yes | one subject, by pointing | OTIO, FCPXML, XML, EDL | MCP, HTTP, CLI |
 
-Where others clearly do more: colour grading with nodes, HDR10 and Dolby Vision out (Resolve), automatic outlines of people,
+Where others clearly do more: colour grading with nodes, Dolby Vision out (Resolve), automatic outlines of people,
 thousands of plug-ins and 3D (Premiere, After Effects, Resolve, Final Cut), generated video (Runway), live collaboration (Resolve, Descript), recording (Descript),
 lossless cutting (LosslessCut), and years of use by many people. Rushcut was on the list too; nothing reliable was found.
 

@@ -87,3 +87,19 @@ test('stabilised HDR shots and nested edits with HDR footage keep 10 bit and the
     assert.ok(at('16:16:292:292')[40] > 860, `${what}: the highlight is brighter than white`);
   }
 });
+
+test('an HDR10 export has PQ, the facts a TV asks for and the colours of the SDR export, with an old intro in front', { skip: capabilities.libx265 ? false : 'needs libx265', timeout: 240_000 }, async () => {
+  const shot = path.join(root, 'shot.mp4'), intro = path.join(root, 'intro.mp4');
+  const flat = (file, colour, matrix, label, seconds) => ff(['-f', 'lavfi', '-i', `color=c=${colour}:s=640x360:r=30:d=${seconds}`, '-vf', `format=gbrp,scale=out_color_matrix=${matrix}:out_range=tv,format=yuv420p,setparams=range=tv:colorspace=${label}`, '-c:v', 'libx264', '-crf', '4', '-colorspace', label, file]);
+  flat(shot, '0x4080C0', 'bt709', 'bt709', 2); flat(intro, '0xC04020', 'bt601', 'smpte170m', 0.5);
+  await studio.saveBrand({ name: 'Old intro', intro });
+  const made = await studio.createProject({ name: 'hdr10', inputs: [shot] }), id = (made.project ?? made).id;
+  await studio.editProject(id, { revision: 1, operations: [{ op: 'replace', clips: [{ id: 'a', sourceIndex: 0, start: 0, end: 0.6 }] }, { op: 'set_options', options: { title: '', endTitle: '', label: '', fadeIn: 0, fadeOut: 0, brand: 'old-intro' } }] });
+  await studio.exportProject(id, { revision: (await studio.getProject(id)).revision, formats: ['hd', 'hdr10'] });
+  const { project } = await studio.waitProject(id, { timeoutSeconds: 230 }); assert.equal(project.status, 'ready', `${project.message} ${project.errorDetail ?? ''}`);
+  const [sdr, hdr] = project.exports.slice(-2); assert.equal(hdr.hdr, 'pq'); assert.equal(hdr.width, 3840);
+  const { video } = await probeMedia(hdr.output, tools); assert.deepEqual([video.colorTransfer, video.colorPrimaries, video.colorSpace], ['smpte2084', 'bt2020', 'bt2020nc']);
+  const side = spawnSync(tools.ffprobe, ['-v', 'error', '-select_streams', 'v', '-read_intervals', '%+#1', '-show_frames', '-of', 'json', hdr.output]); assert.match(String(side.stdout), /Mastering display metadata/);
+  const at = async (item, time) => [...ff(['-i', (await studio.previewFrame(id, { exportId: item.id, time, size: 'large' })).file, '-vf', 'scale=1:1:flags=area,format=rgb24', '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'])].map(v => v / 255);
+  for (const [time, colour, what] of [[0.25, [192, 64, 32], 'the intro'], [0.8, [64, 128, 192], 'the shot']]) for (const item of [sdr, hdr]) near(await at(item, time), colour.map(v => v / 255), 0.05, `${what}, ${item.format}`);
+});

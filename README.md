@@ -61,7 +61,9 @@ More ways to install are [further down](#install-and-start-windows-beta).
 - **No paid parts, no key, no account** — music is composed on your own computer, and nothing in the studio asks for money.
 - **Your agent can be free too** — connect a model on your own computer (Ollama, LM Studio) with
   [one command](docs/INTEGRATIONS.md#openai-api--responses-api-and-agents-sdk).
-- **HDR in 10 bit to the end** — also for stabilised shots and edits inside edits, so skies stay smooth.
+- **HDR in 10 bit to the end** — also for stabilised shots and edits inside edits, so skies stay smooth. New: HDR10 in 4K for TVs.
+- **True colours** — photos, phone clips and old footage get the same colours next to each other, with every FFmpeg, and the frames
+  your agent looks at show the colours of the video.
 
 ### Since 0.20: edits inside edits, and HDR in and out
 
