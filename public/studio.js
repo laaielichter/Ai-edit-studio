@@ -2,6 +2,8 @@
 // AI Edit Studio — Director 0.4 editor. One state model; the DOM is a view.
 import { EditHistory } from './edit-history.js';
 import { t, LANG, LOCALE, applyLanguage } from './i18n.js';
+import { desktopFileButtons } from './desktop.js';
+import { initAssistant, onTabAssistant, renderAssistant } from './assistant.js';
 import { parseSrt, parseVtt, mapCaptions } from './captions.js';
 import { applyOperations, coreClips, diffEdits, layout, totalDuration, clipAt, editPoints, unusedRanges, formatTime, LIMITS, newClipId, TRANSITIONS, COLOR_DEFAULTS } from './edit-ops.js';
 import { reviewEdit } from './insights.js';
@@ -303,7 +305,7 @@ function updateChrome() {
   $('beat-sync').disabled = locked || !currentBeats().length || state.clips.length < 2;
   $('detect-beats').disabled = locked || !state.options.music;
   $('style-apply').disabled = locked; $('style-save').disabled = locked || !p;
-  renderDirector(); render07(); render08(); render09(); renderMusic(); renderWatch(); renderControl(); renderEffects();
+  renderDirector(); render07(); render08(); render09(); renderMusic(); renderWatch(); renderControl(); renderEffects(); renderAssistant();
 }
 function status(text) { $('status-message').textContent = text; }
 function statusView() {
@@ -474,7 +476,7 @@ function renderExports() {
       catch (e) { toast(e.message); } finally { board.disabled = false; }
     };
     const copy = el('button', 'ghost', t('Copy path')); copy.onclick = () => navigator.clipboard.writeText(item.output).then(() => toast(t('File path copied.')), () => toast(item.output));
-    acts.append(watch, board, copy); card.append(acts); decorateExport(card, item); return card;
+    acts.append(watch, board, ...(window.studioDesktop ? desktopFileButtons(item.output, toast) : [copy])); card.append(acts); decorateExport(card, item); return card;
   }));
 }
 function openExport(item) {
@@ -720,14 +722,14 @@ async function loadHistory() {
     const root = $('history');
     root.replaceChildren(...rows.map(r => {
       const li = el('li', r.revision === state.project.revision ? 'current' : '');
-      const who = /agent|claude|codex|cli/i.test(r.author) ? 'agent' : r.author === 'engine' ? 'engine' : 'editor';
+      const who = /agent|assistant|claude|codex|cli/i.test(r.author) ? 'agent' : r.author === 'engine' ? 'engine' : 'editor';
       li.append(el('span', `who ${who}`, `${who === 'agent' ? '🤖 ' : ''}${r.author} · rev ${r.revision} · ${new Date(r.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`), el('span', '', r.summary), el('small', 'muted', `${r.clipCount} shots · ${Number(r.duration).toFixed(1)} s`));
       const acts = el('div', 'acts');
       if (r.revision > 1) { const d = el('button', 'ghost', t('What changed?')); d.onclick = () => showDiff(r.revision - 1, r.revision); acts.append(d); }
       if (r.revision !== state.project.revision) { const back = el('button', 'secondary', t('Restore')); back.onclick = () => restore(r.revision); acts.append(back); }
       li.append(acts); return li;
     }));
-    const feed = rows.filter(r => /agent|claude|codex|cli/i.test(r.author)).slice(0, 8);
+    const feed = rows.filter(r => /agent|assistant|claude|codex|cli/i.test(r.author)).slice(0, 8);
     $('agent-feed').replaceChildren(...(feed.length ? feed.map(r => { const li = el('li'); li.append(el('span', 'who agent', `🤖 rev ${r.revision} · ${new Date(r.at).toLocaleTimeString(LOCALE)}`), el('span', '', r.summary)); return li; }) : [el('li', 'muted', t('No agent activity in this project yet.'))]));
   } catch (e) { toast(e.message); }
 }
@@ -757,7 +759,7 @@ async function restore(revision) {
 function agentConfig(client) {
   const a = state.agentSetup; if (!a) return t('Loading agent configuration…');
   const q = p => `"${p}"`;
-  if (client === 'claude-code') return `claude mcp add ai-edit-studio -e GAME_TRAILER_STUDIO_PORT=${a.port} -- ${q(a.node)} ${q(a.mcp)}`;
+  if (client === 'claude-code') return `claude mcp add ai-edit-studio ${Object.entries(a.env ?? {}).map(([k, v]) => `-e ${k}=${v} `).join('')}-e GAME_TRAILER_STUDIO_PORT=${a.port} -- ${q(a.node)} ${q(a.mcp)}`;
   if (client === 'http') return `# Any agent with HTTP (OpenAI tools, LangChain, n8n, your own code)
 GET  http://127.0.0.1:${a.port}/api/agent/tools        # tools + JSON schemas
 GET  http://127.0.0.1:${a.port}/api/openapi.json       # OpenAPI 3.1
@@ -766,7 +768,7 @@ POST http://127.0.0.1:${a.port}/api/agent/tools/studio_timeline
      X-Studio-Client: mijn-agent
      {"projectId":"${state.project?.id ?? 'PROJECT_ID'}"}`;
   if (client === 'cli') return `${q(a.node)} ${q(a.cli)} studio schema\n${q(a.node)} ${q(a.cli)} studio timeline --project ${state.project?.id ?? 'PROJECT_ID'}\n${q(a.node)} ${q(a.cli)} studio edit --request edit.json`;
-  return JSON.stringify({ mcpServers: { 'ai-edit-studio': { command: a.node, args: [a.mcp], env: { GAME_TRAILER_STUDIO_PORT: String(a.port) } } } }, null, 2);
+  return JSON.stringify({ mcpServers: { 'ai-edit-studio': { command: a.node, args: [a.mcp], env: { ...a.env, GAME_TRAILER_STUDIO_PORT: String(a.port) } } } }, null, 2);
 }
 function agentPrompt() {
   const brief = $('brief').value.trim();
@@ -799,7 +801,7 @@ async function poll() {
           if (was === 'analyzing') { await loadInsights(); setMode('program'); requestAnimationFrame(() => { timeline.fit(); $('zoom').value = Math.round(timeline.pps); }); }
           fillOptions(); renderAll(); await refreshList();
           const latest = project.exports.at(-1);
-          if (project.status === 'ready' && was !== 'analyzing' && latest) { toast(project.message, [[t('▷ Watch'), () => openExport(latest)]]); switchTab('right', 'deliver'); }
+          if (project.status === 'ready' && was !== 'analyzing' && latest) { toast(project.message, [[t('▷ Watch'), () => openExport(latest)]]); if (activeTab('right') !== 'agent') switchTab('right', 'deliver'); }
           else toast(project.message);
         }
       } else if (!state.pending && !state.inflight) {
@@ -835,7 +837,7 @@ function switchTab(side, tab) {
   onTabCraft(tab);
   if (tab === 'history' || tab === 'agent') loadHistory();
   if (tab === 'agent') { $('agent-config').textContent = agentConfig($$('#agent-client .active')[0]?.dataset.client); }
-  onTab(tab); onTab07(tab); onTab08(tab); onTab09(tab); onTabMusic(tab); onTabWatch(tab); onTabControl(tab); onTabEffects(tab);
+  onTab(tab); onTab07(tab); onTab08(tab); onTab09(tab); onTabMusic(tab); onTabWatch(tab); onTabControl(tab); onTabEffects(tab); onTabAssistant(tab);
 }
 for (const side of ['left', 'right']) $$(`.${side} .tabs button`).forEach(b => b.onclick = () => switchTab(side, b.dataset.tab));
 
@@ -874,7 +876,7 @@ function buildSourceSelects() {
 // ---------------------------------------------------------------- create dialog
 let files = [];
 function openDialog(templateId = '') {
-  files = []; $('selected-files').replaceChildren(); $('create-message').textContent = ''; state.createTemplate = templateId;
+  files = []; $('new-paths').value = ''; $('new-name').value = ''; $('selected-files').replaceChildren(); $('create-message').textContent = ''; state.createTemplate = templateId;
   $('create-templates').replaceChildren(...[{ id: '', emoji: '✦', name: t('Free'), tagline: t('Set up yourself') }, ...state.templates].map(tpl => {
     const card = templateCard(tpl, { compact: true, onPick: tpl => { state.createTemplate = tpl.id; $$('#create-templates .template-card').forEach(c => c.classList.toggle('selected', c.dataset.id === tpl.id)); } });
     card.classList.toggle('selected', tpl.id === templateId); return card;
@@ -884,7 +886,22 @@ function openDialog(templateId = '') {
 function bindCreate() {
   $('welcome-new').onclick = () => openDialog(); $('new-project').onclick = () => openDialog();
   $('close-dialog').onclick = () => $('create-dialog').close();
-  const selected = list => { files = [...list]; $('selected-files').replaceChildren(...files.map(f => el('div', '', `✓ ${f.name} · ${mib(f.size)}`))); };
+  const named = name => { if (!$('new-name').value.trim()) $('new-name').value = name.replace(/\.[^.]+$/, '').slice(0, 100); };
+  const selected = list => { files = [...list]; $('selected-files').replaceChildren(...files.map(f => el('div', '', `✓ ${f.name} · ${mib(f.size)}`))); if (files.length) named(files[0].name); };
+  // Footage dropped anywhere on the window, and (desktop app) files opened from Explorer, Finder or the menu.
+  window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    if (e.defaultPrevented || !e.dataTransfer?.files.length) return;
+    e.preventDefault(); if ($$('dialog[open]').length) return;
+    openDialog(); selected(e.dataTransfer.files);
+  });
+  document.addEventListener('studio:footage', e => {
+    if ($$('dialog[open]').some(d => d.id !== 'create-dialog')) return;
+    if (!$('create-dialog').open) openDialog();
+    const names = e.detail.map(p => p.split(/[\\/]/).at(-1));
+    files = []; $('new-paths').value = e.detail.join('\n'); named(names[0]);
+    $('selected-files').replaceChildren(...names.map(n => el('div', '', `✓ ${n}`)));
+  });
   $('dropzone').onclick = () => $('file-picker').click();
   $('dropzone').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file-picker').click(); } };
   $('file-picker').onchange = e => selected(e.target.files);
@@ -910,6 +927,8 @@ function bindCreate() {
   };
 }
 function upload(file, onProgress) {
+  // The desktop app knows where the file is: link the original, no copy and no size limit.
+  const local = window.studioDesktop?.pathForFile(file); if (local) return Promise.resolve(local);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest(); xhr.open('POST', `/api/studio/import?name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -1098,6 +1117,7 @@ initDirector09({ state, api, endpoint, toast, status, save, acceptProject, rende
 initCraft({ player, api, toast });
 initEffects({ state, player, api, endpoint, toast, status, save, busy, edit, switchTab, seek: t => seek(t), beats: () => currentBeats() });
 initControl({ rowOf: id => layout(state.clips).find(r => r.id === id), seek: t => seek(t), state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, conflict, busy, edit, refreshList, fillOptions, loadHistory: () => loadHistory(), openProject: id => openProject(id), pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
+initAssistant({ state, api, endpoint, toast, save, acceptProject, renderAll, switchTab, history, snapshot, fillOptions, conflict, pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
 initWatch({ state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, seek, conflict, busy, edit, pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
 initMusic({ state, api, endpoint, toast, save, acceptProject, renderAll, statusView, history, snapshot, fillOptions, updateChrome, conflict, busy });
 initDirector08({ state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, seek, history, snapshot, fillOptions, updateChrome, conflict, busy, edit, peekSource,
@@ -1114,5 +1134,6 @@ initDirector08({ state, api, endpoint, toast, status, save, acceptProject, rende
     if (/^[0-9a-f-]{36}$/.test(id)) await openProject(id);
   } catch (e) { $('connection').textContent = t('Engine unreachable'); toast(`${e.message} — ${t('restart Studio.')}`); }
   poll();
+  document.dispatchEvent(new CustomEvent('studio:ready'));
 })();
 window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (/^[0-9a-f-]{36}$/.test(id) && id !== state.project?.id) openProject(id); });

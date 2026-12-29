@@ -32,3 +32,8 @@ vendor/
 .agent-transfer/
 # Release builds (node tools/build-release.mjs)
 dist/
+# Desktop app: filled by desktop/prepare.mjs
+desktop/engine/
+desktop/build/
+desktop/node_modules/
+desktop/dist-smoke.png

@@ -5,6 +5,24 @@ opslagpaden, `GAME_TRAILER_STUDIO_*`-instellingen en `Start-Game-Trailer-Studio.
 blijven ongewijzigd werken. CLI en agents accepteren ook een nog draaiende server
 met de oude naam. De GitHub-repository is niet hernoemd.
 
+## De app voor Windows en Mac
+
+Een gratis app. Sleep je clips erin en monteer zelf, of zeg tegen de assistent wat je wilt. FFmpeg zit erin, je hoeft verder niets te
+installeren. Geen account, geen watermerk, geen abonnement.
+
+- **Windows 10 en 11:** [AI-Edit-Studio-Windows.exe](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Windows.exe). Zegt Windows “Uw pc is beschermd”, kies dan
+  **Meer informatie → Toch uitvoeren**.
+- **Mac met Apple-chip (M1 en nieuwer):** [AI-Edit-Studio-Mac-arm64.dmg](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-arm64.dmg). **Mac met Intel-chip:**
+  [AI-Edit-Studio-Mac-x64.dmg](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-x64.dmg). Sleep hem naar Programma's, open hem één keer en kies daarna
+  **Systeeminstellingen → Privacy en beveiliging → Open toch**. macOS 13 of nieuwer.
+
+Die vraag komt doordat de app geen betaald certificaat van Microsoft of Apple heeft. De installers worden op GitHub uit deze broncode
+gebouwd, en de controlegetallen staan bij de release.
+
+**De assistent** (💬, of het tabblad Agent) werkt in dezelfde tijdlijn die jij ziet. Hij draait gratis op je computer met Ollama of
+LM Studio. Heb je al Claude Code of een sleutel voor Claude, OpenAI of OpenRouter, dan kan dat ook. De editor heeft ze niet nodig. Elk antwoord dat de montage
+verandert, maak je met één klik ongedaan. Andere agents op je computer koppel je ook met één klik.
+
 ## Director 0.22 — alles gratis
 
 - **Geen betaalde onderdelen, geen sleutel, geen account** — muziek wordt op je eigen computer gemaakt en niets vraagt om geld.

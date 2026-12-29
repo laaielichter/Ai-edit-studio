@@ -20,6 +20,21 @@
   the wrong one. Frames of a project that were already stored change when they are made again.
 - Projects from before this version keep working; add the footage again to have its colour label read.
 - Fixed: publishing the website could fail because GitHub lists an upload a little later than it was made.
+- Fixed: a slow npm could keep a new version out of the MCP Registry, as happened with 0.21.0.
+
+## 0.21.0 — the app for Windows and Mac
+
+- **A free app for Windows and Mac.** Download, open, drop your clips in. FFmpeg is inside; there is no Node.js, no terminal and
+  no account. It has the whole editor, a real menu, notifications when a render is done, **Save a copy** and **Show in folder** for exports, and
+  it links your footage where it is instead of copying it. Closing the app closes the engine. On Windows it updates itself.
+- **An assistant in the editor** (💬, Agent tab). Say what you want; it edits the timeline you are looking at with the same tools as every
+  other agent. It runs free on your computer with Ollama or LM Studio, or on the Claude Code or the key you already have.
+  A key is only used after you choose it. Each answer that changed the edit has one **Undo this**.
+- **Connect agents with one click**: the Agent tab connects the Claude Code, Codex, Claude Desktop and Cursor on your computer.
+- **Drop footage anywhere** in the editor to start a project; it gets the name of the first file.
+- Every release now carries the installers with fixed names. They are installed and used on real Windows and Mac machines first: open footage, edit,
+  render, call the MCP server, close.
+- Rewritten: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with what the apps contain.
 
 ## 0.20.0 — edits inside edits, HDR in and out, masks that move (73 tools)
 

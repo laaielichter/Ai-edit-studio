@@ -10,6 +10,7 @@ import { PROJECT_ROOT, StudioError } from './paths.mjs';
 import { userSettingsFile, readUserSettings } from './settings.mjs';
 import { codexSetup, checkDataRoot, writeUserSettings } from './integrations.mjs';
 import { findFfmpegTools, ffmpegInstallHint } from './ffmpeg.mjs';
+import { nodeRuntime } from './runtime.mjs';
 
 const SERVER = 'ai-edit-studio';
 const PLUGIN = 'ai-edit-studio@ai-edit-studio';
@@ -82,7 +83,7 @@ export function checkFfmpeg() {
 
 export async function install({
   dataRoot, clients = {}, dryRun = false, uninstall = false,
-  env = process.env, platform = process.platform, home = os.homedir(), engine = PROJECT_ROOT, node = process.execPath,
+  env = process.env, platform = process.platform, home = os.homedir(), engine = PROJECT_ROOT, node = process.execPath, nodeEnv = nodeRuntime().env,
   which = name => findOnPath(name, env, platform), run = runCommand, ffmpegCheck = checkFfmpeg,
 } = {}) {
   const want = id => clients[id] !== false;
@@ -113,9 +114,12 @@ export async function install({
       run(claude, ['plugin', 'marketplace', 'remove', SERVER]); // re-add so an upgrade points at this folder
       if (uninstall) steps.push({ step: 'Claude Code', status: 'done', detail: 'plugin removed' });
       else {
-        const added = run(claude, ['plugin', 'marketplace', 'add', engine]);
-        const installed = added.ok ? run(claude, ['plugin', 'install', PLUGIN]) : added;
-        steps.push({ step: 'Claude Code', status: installed.ok ? 'done' : 'failed', detail: installed.ok ? 'plugin installed — tools, 7 skills, video-director agent' : installed.output });
+        // The plugin starts the engine with "node", which a computer with only the desktop app does not have.
+        const inApp = Object.keys(nodeEnv).length > 0;
+        if (inApp) run(claude, ['mcp', 'remove', '-s', 'user', SERVER]);
+        const added = inApp ? run(claude, ['mcp', 'add', '-s', 'user', SERVER, ...Object.entries(nodeEnv).flatMap(([k, v]) => ['-e', `${k}=${v}`]), '--', node, launcher]) : run(claude, ['plugin', 'marketplace', 'add', engine]);
+        const installed = added.ok && !inApp ? run(claude, ['plugin', 'install', PLUGIN]) : added;
+        steps.push({ step: 'Claude Code', status: installed.ok ? 'done' : 'failed', detail: !installed.ok ? installed.output : inApp ? 'MCP server added; restart Claude Code' : 'plugin installed — tools, 7 skills, video-director agent' });
       }
     }
   }
@@ -125,7 +129,7 @@ export async function install({
     if (!found) steps.push({ step: 'OpenAI Codex', status: 'skipped', detail: 'not installed' });
     else {
       try {
-        const r = await codexSetup({ mode: uninstall ? 'uninstall' : 'full', dryRun, env, platform, home, engine, node });
+        const r = await codexSetup({ mode: uninstall ? 'uninstall' : 'full', dryRun, env, platform, home, engine, node, nodeEnv });
         steps.push({ step: 'OpenAI Codex', status: dryRun ? 'planned' : 'done', detail: uninstall ? 'MCP server and skills removed' : `MCP server in ${r.codexHome}${path.sep}config.toml + ${r.skills.length} skills; restart Codex` });
       } catch (e) { steps.push({ step: 'OpenAI Codex', status: 'failed', detail: e.message }); }
     }
@@ -133,7 +137,7 @@ export async function install({
 
   for (const client of clientConfigs(env, platform, home)) {
     if (!want(client.id)) continue;
-    try { steps.push(await updateJsonClient(client, uninstall ? null : { command: node, args: [launcher] }, dryRun)); }
+    try { steps.push(await updateJsonClient(client, uninstall ? null : { command: node, args: [launcher], ...(Object.keys(nodeEnv).length ? { env: nodeEnv } : {}) }, dryRun)); }
     catch (e) { steps.push({ step: client.name, status: 'failed', detail: e.message }); }
   }
 

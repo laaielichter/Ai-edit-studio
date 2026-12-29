@@ -8,7 +8,7 @@ import { EFFECTS, EFFECT_PRESETS, MAX_EFFECTS } from '../public/effects.js';
 import { STORY_GUIDE } from './story.mjs';
 import { EFFECT_GUIDE } from './effect-guide.mjs';
 const T = LIMITS.editSeconds, S = LIMITS.sourceSeconds, SRC = { type: 'integer', minimum: 0, maximum: LIMITS.sources - 1 };
-export const STUDIO_VERSION = '0.20.0';
+export const STUDIO_VERSION = '0.22.0';
 /**
  * Tool profiles: the full list costs an agent about 23k tokens of context before it has done anything.
  * "core" is the set that covers the common paths (make, look, change, check, render); every tool stays

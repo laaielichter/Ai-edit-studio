@@ -35,3 +35,5 @@ const look=document.querySelector('#look-image'), compare=document.querySelector
 range.addEventListener('input',()=>compare.style.setProperty('--at',`${range.value}%`));
 const lookButtons=[...document.querySelectorAll('[data-look]')];
 for(const button of lookButtons)button.addEventListener('click',()=>{for(const b of lookButtons)b.setAttribute('aria-pressed',String(b===button));look.src=`assets/looks/${button.dataset.look}.webp`;look.alt=`The same still with the look ${button.textContent}`;document.querySelector('#look-name').textContent=button.textContent.toUpperCase();});
+// Someone on Windows gets the installer from the first button. A Mac does not tell a page which chip it has, so there the person chooses.
+if(/Windows NT/.test(navigator.userAgent)){const get=document.querySelector('#get-app');get.href=document.querySelector('[data-system="windows"] a.button').href;get.firstChild.textContent='Download for Windows ';}

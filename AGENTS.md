@@ -18,6 +18,22 @@ Set up every agent app at once: `node cli.mjs install` (see INSTALL.md). The ser
 the hidden daemon when needed; HTTP callers start it with `node server.mjs` or the start script.
 Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your name on every revision.
 
+## New in 0.22 — free, all of it, true colours and HDR10
+
+- `studio_music` composes on this computer or uses a file of the user; the actions `elevenlabs` and `provider` are gone. Nothing here needs a key.
+- `studio_render {formats:["hdr10"]}` is 4K PQ for TVs that don't take HLG. Stabilised HDR shots and nested edits keep their 10 bits.
+- Colours are BT.709 from the source to the export, whatever the file says. The frames and storyboards you get show the colours of the
+  video, so you can judge skin and brand colours on them. Working on the graph: `src/matrix.mjs` states the matrix of every RGB filter.
+
+## New in 0.21 — the app
+
+- People can now install a Windows or Mac app (`desktop/`). It runs this same engine on the same port and data folder, so an agent and
+  the app work in one project. In the app, Agent tab → **Connect the agent apps on this computer** writes your MCP configuration;
+  the command is then the app's own program with `ELECTRON_RUN_AS_NODE=1`, and no Node.js is needed.
+- Edits by the author `assistant` come from the chat in the editor (`src/assistant.mjs`). It uses the same tools as you: read the
+  newest revision before you edit.
+- Working on the app: `cd desktop && npm ci && npm run prepare-engine && npm start`; `npm run smoke` uses it like a person would.
+
 ## New in 0.20 — edits inside edits, HDR in and out, masks that move (73 tools)
 
 - `studio_nest {projectId, revision, action:"nest", clips:["<id>", …], name}` turns shots next to each other into a project of their own

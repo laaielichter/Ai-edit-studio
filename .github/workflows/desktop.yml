@@ -1,0 +1,105 @@
+# Builds the Windows and Mac app (desktop/) and uses each one like a person would before anybody can download it:
+# install, open footage, get an edit, render it, talk to its MCP server like an agent, close it. See desktop/smoke.mjs.
+# release.yml calls this file for every new version and puts the installers in the GitHub release.
+name: Desktop app
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml', '.github/workflows/release.yml', 'package.json']
+# Only pull requests replace each other. A release calls this file and must never be stopped by another run.
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          # One machine makes and tries both Mac apps: Mac machines are scarce, and a release waits for this. The Intel app
+          # runs there through Rosetta, Apple's own translator.
+          - { name: Mac, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - name: Build, install and use the app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          node build.mjs --arch x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process -Wait -FilePath dist\AI-Edit-Studio-Windows.exe -ArgumentList '/S'
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 -Filter 'AI Edit Studio.exe' | Select-Object -First 1
+          if (-not $app) { throw 'The installer did not install the app' }
+          node smoke.mjs $app.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # latest.yml and the blockmap are what an installed app reads to update itself.
+          mkdir out | Out-Null
+          Copy-Item dist\AI-Edit-Studio-Windows.exe, dist\AI-Edit-Studio-Windows.exe.blockmap, dist\latest.yml out
+      - name: Get whisper.cpp, for speech to text on a Mac
+        if: runner.os == 'macOS'
+        run: |
+          pin() { jq -r ".whisper.$1" desktop/tools.json; }
+          git clone -q --depth 1 --branch "$(pin tag)" "$(pin repository)" "$RUNNER_TEMP/whisper.cpp"
+          test "$(git -C "$RUNNER_TEMP/whisper.cpp" rev-parse HEAD)" = "$(pin commit)"
+          sudo softwareupdate --install-rosetta --agree-to-license
+      - name: Build, open and use the apps (Mac)
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        env:
+          # electron-builder skips signing in pull requests to protect certificates. Ours is the free "ad-hoc" signature: no secret.
+          CSC_FOR_PULL_REQUEST: 'true'
+        run: |
+          mkdir out
+          src="$RUNNER_TEMP/whisper.cpp"
+          for arch in arm64 x64; do
+            echo "::group::$arch"
+            if [ $arch = arm64 ]; then cpu=arm64 metal=ON; else cpu=x86_64 metal=OFF; fi
+            cmake -S "$src" -B "$src/$arch" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+              -DGGML_METAL=$metal -DGGML_METAL_EMBED_LIBRARY=$metal -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF \
+              -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=$cpu -DCMAKE_OSX_ARCHITECTURES=$cpu -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+            cmake --build "$src/$arch" --config Release --target whisper-cli -j 4
+            WHISPER_CLI="$src/$arch/bin/whisper-cli" node build.mjs --arch $arch
+            # The app as a person gets it: out of the disk image.
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "dist/AI-Edit-Studio-Mac-$arch.dmg"
+            mkdir "$RUNNER_TEMP/$arch"
+            cp -R "$RUNNER_TEMP/dmg/AI Edit Studio.app" "$RUNNER_TEMP/$arch/"
+            hdiutil detach "$RUNNER_TEMP/dmg"
+            app="$RUNNER_TEMP/$arch/AI Edit Studio.app/Contents"
+            lipo -archs "$app/MacOS/AI Edit Studio" | grep -qx "$cpu"
+            "$app/Resources/engine/tools/whisper/whisper-cli" --help > /dev/null
+            node smoke.mjs "$app/MacOS/AI Edit Studio"
+            cp "dist/AI-Edit-Studio-Mac-$arch.dmg" out/
+            echo "::endgroup::"
+          done
+      - run: ls -l desktop/out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: desktop/out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: picture-${{ runner.os }}
+          path: desktop/dist-smoke.png
+          if-no-files-found: ignore

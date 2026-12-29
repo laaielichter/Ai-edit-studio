@@ -1,4 +1,4 @@
-# AI Edit Studio — agent- en vibe-editinterface — Director 0.20
+# AI Edit Studio — agent- en vibe-editinterface — Director 0.22
 
 > **Nieuw in 0.20 (73 tools) — montages in montages, HDR en bewegende maskers.** `studio_nest {action:"nest", clips:[…], name}` maakt
 > van shots naast elkaar een eigen project en hier één clip; `action:"insert", from:"<projectId>", at` zet een bestaand project erin. Daarna

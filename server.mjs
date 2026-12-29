@@ -22,6 +22,9 @@ import { agentTools, callAgentTool, OPERATIONS, openApiDocument, openAiTools } f
 import { TEMPLATES } from './src/templates.mjs';
 import { STUDIO_VERSION as VERSION } from './src/agent-tools.mjs';
 import { isMainModule } from './src/main-module.mjs';
+import { assistantStatus, saveAssistantSettings, sendChat, stopChat, clearChat, chatView } from './src/assistant.mjs';
+import { install } from './src/install.mjs';
+import { nodeRuntime } from './src/runtime.mjs';
 
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 32146;
@@ -188,7 +191,7 @@ async function routeApi(request, response, url) {
   const method = request.method ?? 'GET';
   const pathname = url.pathname;
   if (method === 'GET' && pathname === '/api/health') {
-    return json(response, 200, { ok: true, service: 'AI Edit Studio', schemaVersion: 2, version: VERSION, dataRoot: DATA_ROOT });
+    return json(response, 200, { ok: true, service: 'AI Edit Studio', schemaVersion: 2, version: VERSION, dataRoot: DATA_ROOT, pid: process.pid });
   }
   // Universal agent entry: any HTTP-capable agent can discover and call the same tools as MCP/CLI.
   if (pathname === '/api/agent/tools' && method === 'GET' && ['openai', 'openai-chat'].includes(url.searchParams.get('format'))) return json(response, 200, { ok: true, tools: openAiTools(url.searchParams.get('format') === 'openai-chat' ? 'chat' : 'responses') });
@@ -210,8 +213,29 @@ async function routeApi(request, response, url) {
     return json(response, 200, { ok: true, tool: name, result: await callAgentTool(name, args && typeof args === 'object' ? args : {}, local) });
   }
   if (method === 'GET' && pathname === '/api/agent-setup') {
-    return json(response, 200, { ok: true, node: process.execPath, mcp: path.join(PROJECT_ROOT, 'mcp.mjs'), cli: path.join(PROJECT_ROOT, 'cli.mjs'),
+    return json(response, 200, { ok: true, node: process.execPath, env: nodeRuntime().env, mcp: path.join(PROJECT_ROOT, 'mcp.mjs'), cli: path.join(PROJECT_ROOT, 'cli.mjs'),
       port: Number(process.env.GAME_TRAILER_STUDIO_PORT || DEFAULT_PORT), version: VERSION });
+  }
+  if (method === 'POST' && pathname === '/api/agent-connect') {
+    // The person pressed "Connect": put our MCP server in the settings of the agent apps found on this computer.
+    await readJsonBody(request);
+    const { ok, steps } = await install({ dataRoot: DATA_ROOT });
+    return json(response, 200, { ok: true, connected: ok, steps: steps.filter(s => !['Data folder', 'FFmpeg', 'OpenAI API / Agents SDK'].includes(s.step)) });
+  }
+  if (pathname === '/api/assistant' && method === 'GET') return json(response, 200, { ok: true, assistant: await assistantStatus() });
+  if (pathname === '/api/assistant' && method === 'POST') return json(response, 200, { ok: true, assistant: await saveAssistantSettings(await readJsonBody(request)) });
+  const chatMatch = pathname.match(/^\/api\/assistant\/chats\/([0-9a-f-]{36})(?:\/(stop|clear))?$/);
+  if (chatMatch && ['GET', 'POST'].includes(method)) {
+    const [, id, action] = chatMatch;
+    await getProject(id);
+    if (method === 'GET') return json(response, 200, { ok: true, chat: chatView(id) });
+    const body = await readJsonBody(request);
+    const chat = action === 'stop' ? stopChat(id) : action === 'clear' ? clearChat(id) : await sendChat(id, body, {
+      call: (tool, args) => callAgentTool(tool, args, localApi('assistant')),
+      revision: async () => (await getProject(id)).revision,
+      changed: () => studioEvents.emit('assistant', { type: 'assistant', id }),
+    });
+    return json(response, action ? 200 : 202, { ok: true, chat });
   }
   if (pathname === '/api/studio/memory' && (method === 'GET' || method === 'POST')) return json(response, 200, { ok: true, memory: await editingMemory(method === 'POST' ? await readJsonBody(request) : {}) });
   if (pathname === '/api/studio/styles') {
@@ -238,8 +262,8 @@ async function routeApi(request, response, url) {
     response.write(`event: hello\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
     const send = e => { if (!only || e.id === only || e.type === 'queue') response.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`); };
     const ping = setInterval(() => response.write(': ping\n\n'), 20000);
-    studioEvents.on('project', send); studioEvents.on('queue', send);
-    request.on('close', () => { clearInterval(ping); studioEvents.off('project', send); studioEvents.off('queue', send); });
+    studioEvents.on('project', send); studioEvents.on('queue', send); studioEvents.on('assistant', send);
+    request.on('close', () => { clearInterval(ping); studioEvents.off('project', send); studioEvents.off('queue', send); studioEvents.off('assistant', send); });
     return;
   }
   if (pathname === '/api/studio/queue') {

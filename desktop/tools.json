@@ -1,0 +1,21 @@
+{
+  "ffmpeg": {
+    "win32-x64": {
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-shared-8.1.zip",
+      "sha256": "c857d67074b27ebbe31f22aaffea840dbf471d199c141b7fa89f1f18c28c4022"
+    },
+    "darwin-arm64": {
+      "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.2-4/jellyfin-ffmpeg_8.1.2-4_portable_macarm64-gpl.tar.xz",
+      "sha256": "1362e5cd8399bb9d648f237b94fff86f864aa9b61a3f239cfcccd77f91bf2649"
+    },
+    "darwin-x64": {
+      "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.2-4/jellyfin-ffmpeg_8.1.2-4_portable_mac64-gpl.tar.xz",
+      "sha256": "d50d288cd321f12f506d91ef3c21cfdec34f160191a556d4da8fe73b3d1b22bd"
+    }
+  },
+  "whisper": {
+    "repository": "https://github.com/ggml-org/whisper.cpp",
+    "tag": "v1.9.6",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990"
+  }
+}
