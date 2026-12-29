@@ -15,11 +15,12 @@ const SETTINGS = path.join(DATA_ROOT, 'settings', 'assistant.json');
 /** Enough to make, look at, change and finish an edit. The full list would fill the memory of a small local model. */
 const SMALL_TOOLS = 'get,timeline,storyboard,frame,edit,auto_edit,transcribe,text_edit,reframe,effects,music,review,render,wait';
 const MAX_ROUNDS = 60, MAX_RESULT = 40_000, MAX_MESSAGES = 400;
+// The free ones that run on this computer come first. A key costs money per use, so it is never chosen by itself.
 export const PRESETS = Object.freeze({
-  'claude-code': { name: 'Claude Code', kind: 'claude-code', local: false },
-  anthropic: { name: 'Claude API', kind: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-opus-5-6', key: true, env: 'ANTHROPIC_API_KEY' },
   ollama: { name: 'Ollama', kind: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', local: true },
   lmstudio: { name: 'LM Studio', kind: 'openai', baseUrl: 'http://127.0.0.1:1234/v1', local: true },
+  'claude-code': { name: 'Claude Code', kind: 'claude-code', local: false },
+  anthropic: { name: 'Claude API', kind: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-opus-5-6', key: true, env: 'ANTHROPIC_API_KEY' },
   openai: { name: 'OpenAI API', kind: 'openai', baseUrl: 'https://api.openai.com/v1', key: true, env: 'OPENAI_API_KEY' },
   openrouter: { name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', key: true, env: 'OPENROUTER_API_KEY' },
   custom: { name: 'Another server (OpenAI format)', kind: 'openai', baseUrl: '', local: false },
@@ -66,7 +67,7 @@ export async function assistantStatus() {
     const ready = id === 'claude-code' ? Boolean(findOnPath('claude')) : c.key ? Boolean(c.apiKey) : Boolean(models?.length);
     return { id, name: c.name, ready, local: Boolean(c.local) || (c.kind === 'openai' && Boolean(c.baseUrl) && loopback(c.baseUrl)), needsKey: Boolean(c.key), hasKey: Boolean(c.apiKey), baseUrl: c.baseUrl ?? null, model: c.model || models?.[0] || '', models: models ?? [] };
   }));
-  const chosen = settings.provider && PRESETS[settings.provider] ? settings.provider : providers.find(p => p.ready)?.id ?? null;
+  const chosen = settings.provider && PRESETS[settings.provider] ? settings.provider : providers.find(p => p.ready && !p.needsKey)?.id ?? null;
   return { provider: chosen, providers };
 }
 export async function saveAssistantSettings({ provider, baseUrl, model, apiKey } = {}) {

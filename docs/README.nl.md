@@ -19,8 +19,8 @@ installeren. Geen account, geen watermerk, geen abonnement.
 Die vraag komt doordat de app geen betaald certificaat van Microsoft of Apple heeft. De installers worden op GitHub uit deze broncode
 gebouwd, en de controlegetallen staan bij de release.
 
-**De assistent** (💬, of het tabblad Agent) werkt in dezelfde tijdlijn die jij ziet. Hij draait op je eigen Claude Code, op een gratis
-model op je computer (Ollama, LM Studio) of op je eigen sleutel voor Claude, OpenAI of OpenRouter. Elk antwoord dat de montage
+**De assistent** (💬, of het tabblad Agent) werkt in dezelfde tijdlijn die jij ziet. Hij draait gratis op je computer met Ollama of
+LM Studio. Heb je al Claude Code of een sleutel voor Claude, OpenAI of OpenRouter, dan kan dat ook. De editor heeft ze niet nodig. Elk antwoord dat de montage
 verandert, maak je met één klik ongedaan. Andere agents op je computer koppel je ook met één klik.
 
 ## Director 0.20 — montages in montages, HDR erin en eruit

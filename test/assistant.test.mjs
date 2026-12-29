@@ -165,3 +165,14 @@ test('inside the desktop app every agent setting starts Electron as Node', async
   assert.deepEqual(JSON.parse(await fs.readFile(path.join(home, '.cursor', 'mcp.json'), 'utf8')).mcpServers['ai-edit-studio'].env, app.env);
   assert.ok(runs.some(r => r.startsWith('mcp add -s user ai-edit-studio -e ELECTRON_RUN_AS_NODE=1 -- /Apps/AI Edit Studio ')), runs.join('\n'));
 });
+
+test('nothing that costs money is chosen by itself', async () => {
+  assert.deepEqual(Object.keys(PRESETS).slice(0, 2), ['ollama', 'lmstudio'], 'the free ones come first');
+  await fs.rm(path.join(process.env.GAME_TRAILER_STUDIO_DATA_ROOT, 'settings', 'assistant.json'), { force: true });
+  process.env.OPENAI_API_KEY = 'sk-from-the-environment';
+  try {
+    const status = await assistantStatus();
+    assert.equal(status.providers.find(p => p.id === 'openai').ready, true);
+    assert.ok([null, 'ollama', 'lmstudio', 'claude-code'].includes(status.provider), `chosen: ${status.provider}`);
+  } finally { delete process.env.OPENAI_API_KEY; }
+});

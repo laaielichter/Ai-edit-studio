@@ -6,7 +6,7 @@ The highlights per version, newest first. The [README](../README.md) has the new
 ## 0.21 — the app
 
 - **A free app for Windows and Mac** — FFmpeg inside, nothing else to install. Your clips stay where they are.
-- **An assistant next to the timeline** — on your own Claude Code, a free model on your computer, or your own key. Every
+- **An assistant next to the timeline** — on a free model on your computer, or the Claude Code or key you already have. Every
   answer that changes the edit can be undone with one click.
 - **Your agents connected with one click** — Claude Code, Codex, Claude Desktop and Cursor.
 

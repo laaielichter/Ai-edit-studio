@@ -6,8 +6,8 @@
   no account. It has the whole editor, a real menu, notifications when a render is done, **Save a copy** and **Show in folder** for exports, and
   it links your footage where it is instead of copying it. Closing the app closes the engine. On Windows it updates itself.
 - **An assistant in the editor** (💬, Agent tab). Say what you want; it edits the timeline you are looking at with the same tools as every
-  other agent. It runs on your own Claude Code, on Ollama or LM Studio (free, on your computer), or on your own key for
-  Claude, OpenAI or OpenRouter. Each answer that changed the edit has one **Undo this**.
+  other agent. It runs free on your computer with Ollama or LM Studio, or on the Claude Code or the key you already have.
+  A key is only used after you choose it. Each answer that changed the edit has one **Undo this**.
 - **Connect agents with one click**: the Agent tab connects the Claude Code, Codex, Claude Desktop and Cursor on your computer.
 - **Drop footage anywhere** in the editor to start a project; it gets the name of the first file.
 - Every release now carries the installers with fixed names. They are installed and used on real Windows and Mac machines first: open footage, edit,

@@ -26,8 +26,8 @@ The question on the first start is there because the app has no paid certificate
 from this source by [GitHub Actions](.github/workflows/desktop.yml), and `SHA256SUMS.txt` in the
 [release](https://github.com/laaielichter/Ai-edit-studio/releases/latest) has their checksums. The Mac app needs macOS 13 or later.
 
-**The assistant** (💬, or the Agent tab) works in the same timeline you see. It runs on your own Claude Code, on a free model on your
-computer (Ollama, LM Studio), or on your own key for Claude, OpenAI or OpenRouter. Every answer that changes the edit has one
+**The assistant** (💬, or the Agent tab) works in the same timeline you see. It runs free on your computer with Ollama or LM Studio. If you
+already have Claude Code or a key for Claude, OpenAI or OpenRouter, it can use that instead. The editor needs none of them. Every answer that changes the edit has one
 **Undo this**. Other agents on your computer connect with one click: *Connect the agent apps on this computer*.
 
 ## Quick start

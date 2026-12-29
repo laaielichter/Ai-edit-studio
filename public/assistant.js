@@ -11,8 +11,8 @@ const IDEAS = ['Make a 30 second vertical short with captions', 'Take out the si
 const HELP = {
   'claude-code': 'Uses the Claude Code on this computer and your own account.',
   anthropic: 'Uses your own API key from platform.claude.com. You pay Anthropic per use.',
-  ollama: 'Free and on this computer. Start Ollama with a model that can use tools and a context of at least 32,000 tokens.',
-  lmstudio: 'Free and on this computer. Start the LM Studio server with a model that can use tools and a context of at least 32,000 tokens.',
+  ollama: 'Free and on this computer. Install Ollama from ollama.com, get a model that can use tools, and set its context to at least 32,000 tokens.',
+  lmstudio: 'Free and on this computer. Install LM Studio from lmstudio.ai and start its server with a model that can use tools and a context of at least 32,000 tokens.',
   openai: 'Uses your own API key. You pay the provider per use.', openrouter: 'Uses your own API key. You pay the provider per use.',
   custom: 'Any server that speaks the OpenAI chat format.',
 };
@@ -77,7 +77,7 @@ export function renderAssistant() {
 
 function renderSetup() {
   const s = A.status; if (!s) return;
-  const id = A.draftProvider ?? s.provider ?? 'claude-code', p = s.providers.find(x => x.id === id), select = $('assistant-provider');
+  const id = A.draftProvider ?? s.provider ?? 'ollama', p = s.providers.find(x => x.id === id), select = $('assistant-provider');
   select.replaceChildren(...s.providers.map(x => { const o = el('option', '', `${t(x.name)}${x.ready ? ' ✓' : ''}`); o.value = x.id; o.selected = x.id === id; return o; }));
   $('assistant-help').textContent = t(HELP[id]) + (id === 'claude-code' && !p.ready ? ` ${t('It was not found here. Install it from claude.com/claude-code, or choose another.')}` : '');
   const server = id !== 'claude-code' && id !== 'anthropic';
