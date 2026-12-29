@@ -7,7 +7,7 @@ function pickLanguage() {
     const saved = localStorage.getItem('studio-lang');
     if (saved === 'nl' || saved === 'en') return saved;
   } catch { /* storage may be unavailable */ }
-  return (navigator.language || '').toLowerCase().startsWith('nl') ? 'nl' : 'en';
+  return (globalThis.navigator?.language || '').toLowerCase().startsWith('nl') ? 'nl' : 'en';
 }
 export const LANG = pickLanguage();
 export const LOCALE = LANG === 'nl' ? 'nl-NL' : 'en-GB';
