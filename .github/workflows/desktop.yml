@@ -1,30 +1,59 @@
 # Builds the Windows and Mac app (desktop/) and uses each one like a person would before anybody can download it:
 # install, open footage, get an edit, render it, talk to its MCP server like an agent, close it. See desktop/smoke.mjs.
 # release.yml calls this file for every new version and puts the installers in the GitHub release.
+# Apps that were already built and tried from exactly the same files are used again: Mac machines are scarce, and the pull
+# request of a version has just done this work. The name of an artifact ends in a checksum of those files.
 name: Desktop app
 on:
   workflow_call:
+    outputs:
+      files:
+        description: The checksum at the end of the names of the artifacts
+        value: ${{ jobs.plan.outputs.files }}
   workflow_dispatch:
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml', '.github/workflows/release.yml', 'package.json']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', '.github/workflows/release.yml', '.github/find-app.sh', 'package.json']
 # Only pull requests replace each other. A release calls this file and must never be stopped by another run.
 concurrency:
   group: desktop-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+  actions: read # to look for apps that are already built
 jobs:
+  plan:
+    name: What to build
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.plan.outputs.files }}
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Everything counts, except what is not in the app and does not build it.
+          files="$(git ls-tree -r HEAD | awk -F'\t' '$2 !~ /^(test|docs\/site|\.github)\// || $2 == ".github/workflows/desktop.yml"' | sha256sum | cut -c1-16)"
+          systems='[]'
+          for system in Windows macOS; do
+            if [ -n "$(bash .github/find-app.sh "desktop-$system-$files")" ]; then echo "$system: already built and tried"
+            else systems="$(jq -c --arg s "$system" '. + [$s]' <<< "$systems")"; fi
+          done
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "systems=$systems" | tee -a "$GITHUB_OUTPUT"
   build:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.system }}
+    needs: plan
+    if: needs.plan.outputs.systems != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows, os: windows-latest }
-          # One machine makes and tries both Mac apps: Mac machines are scarce, and a release waits for this. The Intel app
-          # runs there through Rosetta, Apple's own translator.
-          - { name: Mac, os: macos-latest }
-    runs-on: ${{ matrix.os }}
+        # One Mac makes and tries both Mac apps. The Intel app runs there through Rosetta, Apple's own translator.
+        system: ${{ fromJSON(needs.plan.outputs.systems) }}
+    runs-on: ${{ matrix.system == 'Windows' && 'windows-latest' || 'macos-latest' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -94,12 +123,12 @@ jobs:
       - run: ls -l desktop/out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: desktop-${{ runner.os }}
+          name: desktop-${{ matrix.system }}-${{ needs.plan.outputs.files }}
           path: desktop/out/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: picture-${{ runner.os }}
+          name: picture-${{ matrix.system }}
           path: desktop/dist-smoke.png
           if-no-files-found: ignore
