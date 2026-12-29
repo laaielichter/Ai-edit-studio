@@ -25,9 +25,9 @@ plain `ffmpeg` formula cannot draw text or captions.
 
 | App | What you get |
 | --- | --- |
-| Claude Code | plugin: 72 tools, 7 workflow skills (`/ai-edit-studio:viral-short` …), `video-director` agent |
-| OpenAI Codex (app, CLI, IDE) | the 72 tools (MCP) and the same 7 skills |
-| Claude Desktop, Cursor | the 72 tools (MCP) |
+| Claude Code | plugin: 73 tools, 7 workflow skills (`/ai-edit-studio:viral-short` …), `video-director` agent |
+| OpenAI Codex (app, CLI, IDE) | the 73 tools (MCP) and the same 7 skills |
+| Claude Desktop, Cursor | the 73 tools (MCP) |
 | OpenAI API / Agents SDK | nothing to install — `examples/openai/` with your own `OPENAI_API_KEY` |
 
 Apps installed later? Run the installer again — it is safe to repeat, also for upgrades (unzip the new version, run its

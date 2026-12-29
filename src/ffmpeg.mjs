@@ -145,6 +145,7 @@ export async function inspectFfmpeg({ smokeTest = true, tools = findFfmpegTools(
     h264Nvenc: /\bh264_nvenc\b/.test(allEncoders),
     av1Nvenc: /\bav1_nvenc\b/.test(allEncoders),
     libx264: /\blibx264\b/.test(allEncoders),
+    libx265: /\blibx265\b/.test(allEncoders),
     gdigrab: /\bgdigrab\b/.test(allDevices),
     dshow: /\bdshow\b/.test(allDevices),
     drawtext: /\bdrawtext\b/.test(allFilters),
@@ -234,6 +235,7 @@ export async function probeMedia(file, tools = findFfmpegTools()) {
     throw new StudioError('UNSUPPORTED_MEDIA', `No usable video stream found in ${file}.`);
   }
 
+  const dolby = video.side_data_list?.find(d => Number.isInteger(d.dv_profile));
   return {
     file: path.resolve(file),
     duration,
@@ -249,6 +251,7 @@ export async function probeMedia(file, tools = findFfmpegTools()) {
       pixelFormat: video.pix_fmt ?? '',
       colorTransfer: video.color_transfer ?? '',
       colorPrimaries: video.color_primaries ?? '',
+      ...(dolby ? { dolbyVision: Number(dolby.dv_profile) } : {}),
     },
     audio: audio ? {
       index: audio.index,

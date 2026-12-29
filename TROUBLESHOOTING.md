@@ -53,7 +53,8 @@ before deciding what to retry.
 | `ENGINE_BUSY` | One analysis/render at a time. Use `queue:true` or wait. |
 | A render was stopped or the computer crashed | Editor: **Resume**. Agents: `studio_queue {action:"resume", projectId}`. Finished files are kept. |
 | `SHOT_PROTECTED` | This shot is protected. Select it and press **P** to unlock it. |
-| `HDR_NOT_SUPPORTED` | The source uses HDR10 (`smpte2084`) or HLG (`arib-std-b67`), which this beta does not tone-map. Re-export or convert the video to SDR before adding it to a project. |
+| `HDR_NOT_SUPPORTED` | The source is Dolby Vision profile 5, which has no HDR10 or HLG picture inside. Export it as HLG, HDR10 or SDR. Other HDR footage works. |
+| `HDR_UNAVAILABLE` | An HDR export needs an FFmpeg with libx265 (10 bit) and lut3d. Install a full build, or render a normal format. |
 | `SOURCE_CHANGED` | A source file was moved, removed, or changed after the project was created. Restore the original file unchanged at its original path, or create a new project with the current file; existing exports are kept. |
 | `MEDIA_TOO_LONG` | A source is longer than the 2-hour limit. Trim it or split it into shorter files, each no longer than 2 hours, then create a project with those files. |
 | `ENCODER_MISSING` | FFmpeg has neither a working NVIDIA NVENC H.264 encoder nor `libx264`. Install an FFmpeg build with `libx264` enabled (or fix the NVIDIA driver/GPU setup for NVENC), then run `node cli.mjs doctor`. |

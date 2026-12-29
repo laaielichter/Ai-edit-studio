@@ -13,9 +13,9 @@ const r2 = v => Math.round(v * 100) / 100, mean = a => a.reduce((s, v) => s + v,
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 /** One pass through the render; keeps only the small frames near a cut. → Map(cut index → {before: [...], after: [...]}) */
-export async function framesAroundCuts(file, cuts, { tools = findFfmpegTools() } = {}) {
+export async function framesAroundCuts(file, cuts, { tools = findFfmpegTools(), view = '' } = {}) {
   const out = new Map(cuts.map((_, i) => [i, { before: [], after: [] }])); if (!cuts.length) return out;
-  const child = endWithJob(spawn(tools.ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-i', file, '-an', '-t', (cuts.at(-1) + 1).toFixed(3), '-vf', `fps=${FPS},scale=${W}:${H}:flags=area,format=rgb24`, '-f', 'rawvideo', 'pipe:1'], { windowsHide: true }));
+  const child = endWithJob(spawn(tools.ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-i', file, '-an', '-t', (cuts.at(-1) + 1).toFixed(3), '-vf', `${view}fps=${FPS},scale=${W}:${H}:flags=area,format=rgb24`, '-f', 'rawvideo', 'pipe:1'], { windowsHide: true }));
   let err = '', failure = null; child.stderr.on('data', c => { err = (err + c).slice(-1500); }); child.once('error', e => { failure = e; });
   const closed = new Promise(r => child.once('close', r)), timer = setTimeout(() => killProcess(child), 15 * 60_000); timer.unref?.();
   let rest = Buffer.alloc(0), n = 0, first = 0;

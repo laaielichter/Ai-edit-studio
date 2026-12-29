@@ -11,7 +11,7 @@ import { listProjects, createProject, getProject, projectView, saveProject, anal
   editProject, editingMemory, revisionState, listHistory, diffRevisions, restoreRevision, insightsProject, reviewProject, timelineProject, storyboard, musicBeats, duplicateProject,
   listStyles, saveStyle, applyStyle, importCaptionsFile,
   autoEditProject, transcribeProject, importTranscript, readTranscript, textEditProject, reframeProject, publishPack, publishFile, listBrands, saveBrand, applyBrand, speechInfo,
-  studioEvents, listQueue, importTimeline, cancelQueued, mergeProject, stopJob, resumeJob, waitProject, findClipsProject, qcExport, freezeFrame,
+  studioEvents, listQueue, importTimeline, cancelQueued, mergeProject, nestProject, stopJob, resumeJob, waitProject, findClipsProject, qcExport, freezeFrame,
   renderRange, fitDurationProject, sectionsProject, searchTool, assembleProject, syncProject, multicamProject, exportTimelineProject, commentsProject, proxiesProject,
   lutProject, colorMatchProject, stabilizeProject, musicFitProject, audioRepairProject, sfxProject, autoZoomProject, autoBrollProject, compareProject, musicProject, storyApply,
   retakesProject, censorProject, redactProject, effectsProject, trackProject, scenesProject, checkProject, watchProject, estimateProject, convertExport, localizeProject } from './src/studio.mjs';
@@ -292,7 +292,7 @@ async function routeApi(request, response, url) {
     request.setTimeout(30 * 60_000);
     return json(response, 201, { ok: true, imported: await importFile(request, url.searchParams.get('name') ?? '') });
   }
-  const studioMatch = pathname.match(/^\/api\/studio\/projects\/([0-9a-f-]+)(?:\/(analyze|replan|export|media|silence|frame|edit|revision|history|diff|restore|insights|review|timeline|storyboard|beats|duplicate|merge|style|captions|auto-edit|transcribe|transcript|text-edit|reframe|publish|publish-file|brand|find-clips|qc|wait|freeze|render-range|retakes|censor|redact|effects|track|scenes|check|watch|estimate|convert|localize|fit-duration|sections|search|assemble|sync|multicam|export-timeline|comments|proxies|lut|color-match|stabilize|music-fit|audio-repair|sfx|auto-zoom|auto-broll|compare|music))?(?:\/(source|thumbnail|export|filmstrip|storyboard|music|narration)\/([0-9a-f-]+))?$/);
+  const studioMatch = pathname.match(/^\/api\/studio\/projects\/([0-9a-f-]+)(?:\/(analyze|replan|export|media|silence|frame|edit|revision|history|diff|restore|insights|review|timeline|storyboard|beats|duplicate|merge|nest|style|captions|auto-edit|transcribe|transcript|text-edit|reframe|publish|publish-file|brand|find-clips|qc|wait|freeze|render-range|retakes|censor|redact|effects|track|scenes|check|watch|estimate|convert|localize|fit-duration|sections|search|assemble|sync|multicam|export-timeline|comments|proxies|lut|color-match|stabilize|music-fit|audio-repair|sfx|auto-zoom|auto-broll|compare|music))?(?:\/(source|thumbnail|export|filmstrip|storyboard|music|narration)\/([0-9a-f-]+))?$/);
   if (studioMatch) {
     const [, id, action, kind, key] = studioMatch;
     const by = client => { const c = String(client || '').trim(); return !c || c === 'editor' ? 'editor' : c === 'cli' ? 'agent' : c.slice(0, 40); };
@@ -366,6 +366,7 @@ async function routeApi(request, response, url) {
       if (action === 'beats') return json(response, 200, { ok: true, beats: await musicBeats(id, body) });
       if (action === 'style') return json(response, 200, { ok: true, ...(await applyStyle(id, { ...body, author: body.author ?? by(request.headers['x-studio-client']) })) });
       if (action === 'captions') return json(response, 200, { ok: true, ...(await importCaptionsFile(id, { ...body, author: body.author ?? by(request.headers['x-studio-client']) })) });
+      if (action === 'nest') return json(response, 200, { ok: true, ...(await nestProject(id, { ...body, author: body.author ?? by(request.headers['x-studio-client']) })) });
       if (action === 'merge') return json(response, 200, { ok: true, ...(await mergeProject(id, { ...body, author: body.author ?? by(request.headers['x-studio-client']) })) });
       if (action === 'duplicate') return json(response, 201, { ok: true, project: await duplicateProject(id, { ...body, author: body.author ?? by(request.headers['x-studio-client']) }) });
       if (action === 'silence') return json(response, 200, { ok: true, proposal: await silenceProposal(id, body) });

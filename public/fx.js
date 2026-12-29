@@ -1,6 +1,6 @@
 // Effect layers, masks and pro colour live in the browser monitor (WebGL 2). The colours use the same functions as
 // the render (public/effects.js); the other effects are close copies of what FFmpeg does. The render is leading.
-import { colorFunction, effectsAt, lutTable, mapBox, resolveEffects, shotFraming, trackedBox } from './effects.js';
+import { colorFunction, effectsAt, lutTable, mapBox, maskBoxAt, resolveEffects, shotFraming, trackedBox } from './effects.js';
 
 const KIND = { lut: 0, blur: 1, sharpen: 2, glow: 3, vignette: 4, grain: 5, vhs: 6, rgb: 7, glitch: 8, pixelate: 9, comic: 10, shake: 11, punch: 12, mirror: 13, letterbox: 14, trails: 15 };
 const SHAPE = { all: 0, ellipse: 1, rect: 2, linear: 3, polygon: 4 };
@@ -152,7 +152,7 @@ export function stepsAt({ effects, clips, tracks = [], row, second, t, aspect, s
   if (!effects?.length || !row) return [];
   const out = shotFraming(row, second, srcAspect, aspect), ref = shotFraming(row, second, srcAspect, 16 / 9), wide = Math.abs(aspect - 16 / 9) < 0.005;
   return effectsAt(resolveEffects(effects, clips), t).map(({ effect, amount }) => {
-    const m = effect.mask; let box = null;
+    const m = effect.mask?.keys ? { ...effect.mask, ...maskBoxAt(effect.mask, t, effect.ease) } : effect.mask; let box = null;
     if (m?.track) { box = trackedBox(m, tracks.find(k => k.id === m.track), row, second, out); if (!box) box = { x: -9, y: -9, w: 0.001, h: 0.001 }; }
     else if (m && m.shape !== 'all') {
       const base = m.shape === 'polygon' ? { x: 0, y: 0, w: 1, h: 1 } : m; box = wide ? base : mapBox(base, ref, out);

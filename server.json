@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.laaielichter/ai-edit-studio",
   "title": "AI Edit Studio",
-  "description": "Local-first video editor for AI agents: 72 tools for auto-edit, shorts, captions, music and QC.",
+  "description": "Local-first video editor for AI agents: 73 tools for auto-edit, shorts, captions, music and QC.",
   "repository": {
     "url": "https://github.com/laaielichter/ai-edit-studio",
     "source": "github"
   },
-  "version": "0.19.0",
+  "version": "0.20.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "ai-edit-studio",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

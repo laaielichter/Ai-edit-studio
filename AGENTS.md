@@ -1,7 +1,7 @@
 # AI Edit Studio — agent quickstart (English)
 
 AI Edit Studio is a **local-first video editor** (Windows beta; Node 20+ and FFmpeg). One engine,
-four doors for agents, all exposing the **same 72 tools with the same JSON schemas**:
+four doors for agents, all exposing the **same 73 tools with the same JSON schemas**:
 
 | Door | How | Best for |
 | --- | --- | --- |
@@ -17,6 +17,19 @@ four doors for agents, all exposing the **same 72 tools with the same JSON schem
 Set up every agent app at once: `node cli.mjs install` (see INSTALL.md). The server listens on `http://127.0.0.1:32146` (env `GAME_TRAILER_STUDIO_PORT`). CLI and MCP start
 the hidden daemon when needed; HTTP callers start it with `node server.mjs` or the start script.
 Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your name on every revision.
+
+## New in 0.20 — edits inside edits, HDR in and out, masks that move (73 tools)
+
+- `studio_nest {projectId, revision, action:"nest", clips:["<id>", …], name}` turns shots next to each other into a project of their own
+  and one clip here. Then `studio_wait`. The answer has `nested.projectId`: edit it like any project. Every render of the outer
+  project takes its newest state by itself. `action:"insert", from:"<projectId>", at` puts an existing project in (an intro, a series
+  opener). `list` shows which nested edits changed.
+- `NESTED_SHORTER` from a render: the inside became shorter than the clip that shows it. `action:"update"` fits the clip. `unnest` takes it apart.
+- Nest when a part has its own life: used in several videos, handed to another agent, or changed as a whole. Not to tidy up five shots.
+- HDR sources (`hdr:"hlg"|"pq"` in `studio_timeline`) are turned into SDR by themselves. Do not add a grade to "fix" them first: look.
+- HDR out: `studio_render {formats:["hdr"|"hdr4k"|"verticalhdr"]}`, next to a normal format, never in place of it: many screens and apps
+  only show SDR. It takes about three times as long. Worth it when a source has `hdr`; SDR footage looks the same as in the normal export.
+- A mask moves with `mask:{shape:"ellipse"|"rect", keys:[[second, x, y, w, h], …]}`, in the seconds of the layer.
 
 ## New in 0.19 — colour and effects (72 tools)
 
@@ -297,7 +310,8 @@ and can make A/B projects with the other hooks (`variants:true`). Every step is 
 7. **Render**: `studio_render` `{preview:true, previewFormat:"vertical"}` → poll → `studio_storyboard {exportId}` to inspect the real
    render → `studio_render {formats:[…]}` — widescreen `hd` (720p), `landscape` (1080p), `qhd` (1440p), `uhd` (4K),
    `ultrawide` (21:9, 2560×1080, fills the frame); 9:16 `vertical720`, `vertical`, `vertical1440`, `vertical4k`; 1:1
-   `square720`, `square`, `square1440`; 4:5 `portrait720`, `portrait`, `portrait1440`; `whatsapp` (720p, ≤ 16 MiB).
+   `square720`, `square`, `square1440`; 4:5 `portrait720`, `portrait`, `portrait1440`; `whatsapp` (720p, ≤ 16 MiB);
+   10-bit HDR `hdr`, `hdr4k`, `verticalhdr`.
 8. Need a variant? `studio_duplicate` gives a sandbox or a vertical cut next to the master.
 9. Reuse a look: `studio_style {action:"save", name, projectId}` / `{action:"apply", name, projectId, revision}` / `{action:"list"}` —
    the same named styles the editor shows. Captions from disk: `studio_captions_import {projectId, revision, file, sourceIndex}`, an SRT or a WebVTT file.

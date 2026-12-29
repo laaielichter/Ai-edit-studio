@@ -60,7 +60,7 @@ are verified locally with a test client.
 
 ## Tools
 
-`studio_schema` is the source of truth. Call it first: it returns the current tool names, limits, edit operations, templates and time conventions for this version. The studio exposes the **same 72 tools with the same JSON schemas** through all four agent doors (MCP stdio, the JSON CLI, HTTP/OpenAPI and the plugins) — see `AGENTS.md` for how to connect. Everything below is the output of `node cli.mjs studio schema` on version 0.12.0. Tool names and option names are exact; ask the schema instead of inventing fields.
+`studio_schema` is the source of truth. Call it first: it returns the current tool names, limits, edit operations, templates and time conventions for this version. The studio exposes the **same 73 tools with the same JSON schemas** through all four agent doors (MCP stdio, the JSON CLI, HTTP/OpenAPI and the plugins) — see `AGENTS.md` for how to connect. Everything below is the output of `node cli.mjs studio schema` on version 0.12.0. Tool names and option names are exact; ask the schema instead of inventing fields.
 
 | Tool | What it does |
 | --- | --- |
@@ -107,6 +107,7 @@ are verified locally with a test client.
 | `studio_sync` | Audio-sync all recordings to a reference by cross-correlating their sound. |
 | `studio_multicam` | Multicam edit of a talk: cut to whoever is speaking, one continuous audio track. |
 | `studio_export_timeline` | Export EDL, FCPXML, OTIO, CSV, chapters, SRT or VTT for another NLE. |
+| `studio_nest` | Edits inside edits: nest shots, insert a project, update, take apart, list. |
 | `studio_comments` | Review notes pinned to a shot: list, add, resolve, reopen, delete. |
 | `studio_proxies` | Lightweight H.264 proxy copies for smooth playback of heavy footage. |
 | `studio_lut` | 3D LUT looks on the whole edit: list, import, apply, remove, preview. |

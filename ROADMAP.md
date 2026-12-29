@@ -12,8 +12,8 @@ asking. Why these priorities: [COMPETITION.md](COMPETITION.md). Measurements: [B
    and keep it only if the benchmark gets faster with 0 wrong frames. AMD and Intel encoders still need timing.
 2. **Search the picture.** Needs a local vision model as an optional install, like whisper.cpp now. Check licence,
    size and speed on a normal PC first. Without it, no claim of "understanding" the picture.
-3. **Nested timelines.** Large: it touches the edit model, the renderer, the history and every tool. Write the model down
-   first.
+3. **HDR: the last steps.** Export in 10-bit HLG is in since 0.20. Still to do: HDR10 (PQ) out, stabilised shots and nested edits in
+   10 bit, hardware encoders for HEVC, and a preview in HDR.
 
 Open issues for contributors are on [GitHub](https://github.com/laaielichter/Ai-edit-studio/issues). Do not take an
 issue that somebody claimed.
@@ -31,7 +31,7 @@ issue that somebody claimed.
 | 7 | Subject tracking | ✅★ | `studio_track_subject`: area, crop or the mask of an effect follows. 🟡 no outline of a person, no correcting of single keyframes |
 | 8 | Reframing | ✅★ | Follows motion or the subject you point at; face cam, map or score on top (`insets`). a still HUD is found by itself |
 | 9 | B-roll | 🟡 | By file name and calm stretches. Not by picture |
-| 10 | Colour | ✅★ | Matching, LUTs in and out, white balance, scopes with a skin line, curves, eight colour families, wheels, masks, layers. 🟡 no nodes, 8 bit, no HDR |
+| 10 | Colour | ✅★ | Matching, LUTs in and out, white balance, scopes with a skin line, curves, eight colour families, wheels, masks, layers, HDR in and out (HLG, 10 bit). 🟡 no nodes, normal exports 8 bit, no PQ out |
 | 11 | Sound repair | ✅★ | Noise, hum, clicks, clipping, levels, room echo |
 | 12 | Sound design | 🟡 | Local effects on cuts, titles and zooms. Not on what happens in the picture |
 | 13 | Game trailers | 🟡 | Recipe, template, story documents. No recognition of game events |
@@ -42,7 +42,7 @@ issue that somebody claimed.
 | 18 | Repair | ✅ | `studio_watch {action:"fix"}`, takes back what makes it worse |
 | 19 | Editing memory | ✅★ | Off by default; settings and pace per platform, visible and removable |
 | 20 | Versions | ✅★ | Revisions, diff, restore, copies, merge. 🟡 no visual diff in one step |
-| 21 | Timeline | 🟡★ | Frame exact, ripple, snapping, protection, stop and resume, camera points, effect layers, keys for effects, layers and volume. No nesting |
+| 21 | Timeline | 🟡★ | Frame exact, ripple, snapping, protection, stop and resume, camera points, effect layers, keys for effects, masks, layers and volume, nested edits |
 | 22 | Proxies | 🟡 | `studio_proxies`, on request. Not automatic, 8K not tested |
 | 23 | Hardware | 🟡★ | NVENC by itself; AMD, Intel and Apple on request; always a fallback. NVENC measured on an RTX 5080. No hardware decoding; AMD, Intel and Apple not timed |
 | 24 | Exchange | ✅★ | OTIO, FCPXML, XML and EDL in; OTIO, FCPXML, EDL, CSV, SRT and VTT out. Round trips tested; not opened in the real editors |
@@ -51,7 +51,7 @@ issue that somebody claimed.
 ## Agent tools
 
 A new tool costs every agent context, so a wish is first added to an existing tool. The complete list must stay under
-90,000 bytes (`test/pro.test.mjs`); 0.19 is at about 89,600, so **the next tool needs shorter descriptions elsewhere**.
+90,000 bytes (`test/pro.test.mjs`); 0.20 is at about 89,900, so **the next tool needs shorter descriptions elsewhere**.
 
 | Wish | Where it is |
 | --- | --- |

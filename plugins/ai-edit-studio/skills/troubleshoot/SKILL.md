@@ -25,7 +25,10 @@ Start every diagnosis with `studio_doctor` (FFmpeg/ffprobe, encoder, data root, 
 | `DATA_ROOT_UNAVAILABLE` | Data folder cannot be created | Set `AI_EDIT_STUDIO_DATA_ROOT` (plugin) or `GAME_TRAILER_STUDIO_DATA_ROOT` to a writable folder. Defaults: `Documents\AI Edit Studio` (Windows), `~/.ai-edit-studio` (plugin on macOS/Linux). |
 | `INSUFFICIENT_FREE_SPACE` | Disk too full for the render | Free space; `studio_proxies {action:"remove"}`; delete old exports by hand (no delete tool). |
 | `RENDER_FAILED` | FFmpeg stopped | `studio_doctor`; retry once with `queue:true`; then `studio_render_range` on the failing part to isolate the shot; report the message. |
-| `HDR_NOT_SUPPORTED` | Source uses HDR10 (`smpte2084`) or HLG (`arib-std-b67`), which this beta does not tone-map | Ask the user to re-export or convert the video to SDR before creating the project. |
+| `HDR_UNAVAILABLE` | This FFmpeg has no libx265 (10 bit) or no lut3d, which an HDR export needs | Install a full FFmpeg build, or render the normal format. |
+| `HDR_NOT_SUPPORTED` | Dolby Vision profile 5: there is no HDR10 or HLG picture inside that other software can read. Normal HLG and HDR10 are converted by themselves | Ask the user to export the clip as HLG, HDR10 or SDR. |
+| `NESTED_SHORTER` | A nested edit became shorter than the clip that shows it | `studio_nest {action:"update", revision}`, then render again. |
+| `NEST_LOOP` | A project would contain itself | Put it in a copy (`studio_duplicate`), or nest another project. |
 | `SOURCE_CHANGED` | A source was moved, removed or modified after project creation | Restore the original unchanged file at its original path, or create a new project with the current file; existing exports are kept. |
 | `MEDIA_TOO_LONG` | Source exceeds the 2-hour limit | Ask the user to trim or split it into files no longer than 2 hours, then create a new project. |
 | `ENCODER_MISSING` | FFmpeg has neither working NVIDIA NVENC H.264 nor `libx264` | Install an FFmpeg build with `libx264`, or fix the NVIDIA driver/GPU setup for NVENC; then run `node cli.mjs doctor`. |
