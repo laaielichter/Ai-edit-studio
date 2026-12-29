@@ -7,12 +7,11 @@ import fs from 'node:fs/promises';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-edit-music-'));
 process.env.GAME_TRAILER_STUDIO_DATA_ROOT = root;
-delete process.env.ELEVENLABS_API_KEY;
 const { compose, tempoMap, voice, chordOf, STYLES } = await import('../src/music/compose.mjs');
 const { generateMusic, styleList } = await import('../src/music/engine.mjs');
 const { lufs, peakDb, bandLevels, SR } = await import('../src/music/dsp.mjs');
-const { providerPrompt, saveProviderKey, providerStatus, elevenLabsCompose } = await import('../src/music/index.mjs');
 const { agentTools, callAgentTool, validateArguments } = await import('../src/agent-tools.mjs');
+const { musicProject } = await import('../src/studio.mjs');
 
 const read24 = buf => { const n = (buf.length - 44) / 6, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i++) { L[i] = buf.readIntLE(44 + i * 6, 3) / 8388607; R[i] = buf.readIntLE(47 + i * 6, 3) / 8388607; } return { L, R }; };
 
@@ -74,15 +73,9 @@ test('stems come out time-aligned and peak-safe', { timeout: 60_000 }, () => {
   for (const b of Object.values(res.stems)) { const s = read24(b); assert.equal(s.L.length, 6 * SR); assert.ok(peakDb(s) <= -0.99); }
 });
 
-test('online provider: prompt from the brief, keys stored locally and validated, no key = clear error', async () => {
-  const p = providerPrompt({ style: 'pop', mood: 'emotional', bpm: 128, drops: [1.875, 15], duration: 25 });
-  assert.match(p, /Instrumental pop drop/); assert.match(p, /1\.9 s and 15\.0 s/); assert.match(p, /no vocals/);
-  assert.equal((await providerStatus()).find(x => x.id === 'elevenlabs').configured, false);
-  await assert.rejects(saveProviderKey('elevenlabs', 'bad key!'), /API key/);
-  await assert.rejects(elevenLabsCompose({ prompt: 'x', seconds: 10 }, path.join(root, 'x.mp3')), /API key/);
-  const saved = await saveProviderKey('elevenlabs', 'sk_test_0123456789abcdef');
-  assert.equal(saved.configured, true); assert.equal(saved.keySource, 'saved'); assert.equal(JSON.stringify(saved).includes('0123456789'), false);
-  assert.equal((await saveProviderKey('elevenlabs', '')).configured, false);
+test('everything is free: there is no paid music service left, and an old call is told what to use', async () => {
+  for (const action of ['elevenlabs', 'provider']) await assert.rejects(musicProject(null, { action }), e => e.code === 'INVALID_ARGUMENTS' && /everything in the studio is free/.test(e.message));
+  assert.doesNotMatch(JSON.stringify(agentTools), /elevenlabs|apiKey/i);
 });
 
 test('studio_music tool: schema, routing and version gate', async () => {

@@ -91,6 +91,10 @@ Codex also reads this repo's `AGENTS.md` when you work inside the engine folder.
   "…"` — the same MCP server over stdio.
 - **Your own code:** `GET /api/agent/tools?format=openai` returns ready Responses-API function tools
   (`?format=openai-chat` for Chat Completions); run each call with `POST /api/agent/tools/{name}`.
+- **Free, with a model on your own computer:** the same example talks to Ollama, LM Studio and other servers that speak the
+  Responses API: `node examples/openai/openai-agent.mjs --base-url http://localhost:11434/v1 --model <name> "…"`. No key,
+  and nothing leaves your computer. The model must be able to use tools. It gets the short tool list; `--all-tools` gives
+  all 73. We tested this against a stand-in server, not with a real model yet: tell us how yours does.
 
 What goes to OpenAI: your prompt, the tool results (JSON) and storyboard/frame JPEGs. Video and audio files never leave
 the computer. Model: `--model` or `OPENAI_MODEL` (default `gpt-5`).

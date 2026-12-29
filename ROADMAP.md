@@ -12,8 +12,8 @@ asking. Why these priorities: [COMPETITION.md](COMPETITION.md). Measurements: [B
    and keep it only if the benchmark gets faster with 0 wrong frames. AMD and Intel encoders still need timing.
 2. **Search the picture.** Needs a local vision model as an optional install, like whisper.cpp now. Check licence,
    size and speed on a normal PC first. Without it, no claim of "understanding" the picture.
-3. **HDR: the last steps.** Export in 10-bit HLG is in since 0.20. Still to do: HDR10 (PQ) out, stabilised HDR shots and nested edits in
-   10 bit, hardware encoders for HEVC, and a preview in HDR.
+3. **HDR: the last steps.** Export in 10-bit HLG is in since 0.20, since 0.22 also for stabilised shots and nested edits. Still to do:
+   HDR10 (PQ) out, hardware encoders for HEVC, and a preview in HDR.
 
 Open issues for contributors are on [GitHub](https://github.com/laaielichter/Ai-edit-studio/issues). Do not take an
 issue that somebody claimed.
@@ -93,5 +93,5 @@ A new tool costs every agent context, so a wish is first added to an existing to
 
 ## Rules that do not change
 
-Local first, no accounts, no paid services needed, originals are only read, no runtime dependencies, MIT. No invented
+Local first, no accounts, everything free (no paid parts, and nothing that needs a paid service), originals are only read, no runtime dependencies, MIT. No invented
 numbers about viewers, virality or quality.

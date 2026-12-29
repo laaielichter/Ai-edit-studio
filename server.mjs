@@ -227,7 +227,6 @@ async function routeApi(request, response, url) {
   if (method === 'POST' && pathname === '/api/studio/story/apply') return json(response, 200, { ok: true, ...(await storyApply({ ...(await readJsonBody(request)), action: 'build' })) });
   { const m = pathname.match(/^\/api\/studio\/story\/builds\/([0-9a-f-]{36})$/); if (method === 'GET' && m) return json(response, 200, { ok: true, ...(await storyApply({ action: 'status', buildId: m[1] })) }); }
   if (method === 'GET' && pathname === '/api/studio/music/styles') return json(response, 200, { ok: true, ...(await musicProject(null, { action: 'styles' })) });
-  if (method === 'POST' && pathname === '/api/studio/music/provider') return json(response, 200, { ok: true, ...(await musicProject(null, { ...(await readJsonBody(request)), action: 'provider' })) });
   if (pathname === '/api/studio/brands') {
     if (method === 'GET') return json(response, 200, { ok: true, brands: await listBrands() });
     if (method === 'POST') return json(response, 201, { ok: true, brand: await saveBrand(await readJsonBody(request)) });

@@ -56,7 +56,7 @@ import { regionFilter, regionsForFrame, framingMap, timelineRanges, maskText, ma
 export { filterColors };
 import { buildAss, fontFamily } from './captions-ass.mjs';
 import { COMIC_COLOURS, effectLines, withGrades } from './effects.mjs';
-import { fromHdr, hdrGraph, hdrKind, hlgAss, hlgFilterLut, hlgLut, toHlg } from './hdr.mjs';
+import { fromHdr, hdrGraph, hdrKind, hlgAss, hlgFilterLut, hlgLut, inTenBit, toHlg } from './hdr.mjs';
 import { normalizeEffects, resolveEffects } from '../public/effects.js';
 
 /** Characters per line of burned-in text; studio_watch draws the same lines to measure where they land. */
@@ -213,7 +213,8 @@ function sdrGraph(plan, {
     }
     if (clip.stabilize > 0 && clip.stabFile) {
       // Two-pass stabilisation: transforms measured on exactly this input range (same -ss/-t), smoothed per strength.
-      lines.push(`[${videoInput}]vidstabtransform=input='${filterPath(clip.stabFile)}':smoothing=${Math.round(8 + 32 * clip.stabilize)}:optzoom=1:zoomspeed=0.2:interpol=bicubic:crop=black[stab${index}]`);
+      const steady = `vidstabtransform=input='${filterPath(clip.stabFile)}':smoothing=${Math.round(8 + 32 * clip.stabilize)}:optzoom=1:zoomspeed=0.2:interpol=bicubic:crop=black`;
+      lines.push(...(hdr && clip.hdr ? inTenBit(videoInput, `stab${index}`, steady) : [`[${videoInput}]${steady}[stab${index}]`]));
       videoInput = `stab${index}`;
     } else if (clip.stabilize > 0) {
       lines.push(`[${videoInput}]deshake=rx=${Math.round(16 + 32 * clip.stabilize)}:ry=${Math.round(16 + 32 * clip.stabilize)}:edge=mirror[stab${index}]`);
@@ -723,7 +724,7 @@ export async function renderTrailer(plan, {
   const caps = ffmpegInfo.capabilities;
   if (hdr) {
     if (caps.libx265 === false || caps.lut3d === false) throw new StudioError('HDR_UNAVAILABLE', `An HDR export needs an FFmpeg build with libx265 (10 bit) and lut3d. ${ffmpegInstallHint()}`);
-    if (plan.clips.some(c => c.hdr && c.stabilize > 0)) warnings.push('Stabilised HDR shots are worked out in 8 bit in an HDR export: skies can show faint steps.');
+    if (plan.clips.some(c => c.hdr && c.stabilize > 0 && !(c.stabFile && caps.vidstab))) warnings.push('Without vid.stab, stabilised HDR shots are worked out in 8 bit in an HDR export: skies can show faint steps.');
   }
   let lutFile = null;
   if (lut) {

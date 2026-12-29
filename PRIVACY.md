@@ -6,8 +6,8 @@
 - It only reads the files you choose and never changes or deletes originals. Projects and renders live in the data
   folder you picked during installation.
 - **Network use happens only when you ask for it:** the optional speech setup downloads whisper.cpp (GitHub) and a
-  model (Hugging Face); optional online music generation sends only your text prompt and the length to ElevenLabs,
-  with your own key (stored locally in the data folder, or read from `ELEVENLABS_API_KEY`).
+  model (Hugging Face). No paid service is used and no key is asked for. A key that you saved for ElevenLabs before
+  that was taken out is still in `settings/music-providers.json` in the data folder; you can delete that file.
 - **AI agents:** if you connect a cloud agent (Claude, OpenAI Codex, the OpenAI API…), that agent's provider receives
   your prompts and the tool results — project paths, settings, transcripts/captions and the preview frames or
   storyboards it asks for — under your own account and that provider's privacy terms. Video and audio files are

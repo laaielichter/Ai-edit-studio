@@ -5,6 +5,12 @@ opslagpaden, `GAME_TRAILER_STUDIO_*`-instellingen en `Start-Game-Trailer-Studio.
 blijven ongewijzigd werken. CLI en agents accepteren ook een nog draaiende server
 met de oude naam. De GitHub-repository is niet hernoemd.
 
+## Director 0.22 — alles gratis
+
+- **Geen betaalde onderdelen, geen sleutel, geen account** — muziek wordt op je eigen computer gemaakt en niets vraagt om geld.
+- **Ook je agent kan gratis** — gebruik een model op je eigen computer (Ollama, LM Studio), zie [INTEGRATIONS.md](INTEGRATIONS.md).
+- **HDR in 10 bit tot het eind** — ook voor gestabiliseerde shots en montages in montages.
+
 ## Director 0.20 — montages in montages, HDR erin en eruit
 
 - **Een montage in een montage** — selecteer shots en klik op "Geselecteerde shots nesten": ze worden één clip die je weer kunt openen. Of zet

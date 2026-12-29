@@ -51,7 +51,7 @@ import { normalizeTexts } from '../public/edit-ops.js';
 import { normalizeCaptions } from '../public/captions.js';
 import { findRetakes, CENSOR_LISTS, censorSet, findCensorRanges, maskWord, timelineRanges, normalizeRegions, sourceAspect, sceneShots, shipCheck, PLATFORM_SPECS, gradeOf, estimateRender, storyVariables, fillStory, localizeCaptions } from './pro.mjs';
 import { mapCaptions } from '../public/captions.js';
-import { composeToFile, styleList, MOODS, MUSIC_ENGINE_VERSION, providerStatus, saveProviderKey, providerPrompt, elevenLabsCompose } from './music/index.mjs';
+import { composeToFile, styleList, MOODS, MUSIC_ENGINE_VERSION } from './music/index.mjs';
 
 /** Project change events for live clients (SSE) and long-polling agents (studio_wait). */
 export const studioEvents = new EventEmitter();
@@ -460,7 +460,7 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     const format = formats[i];
     if (format === 'stems') {
       current.message = `Rendering audio stems (${i + 1}/${formats.length})`;
-      const stems = await renderStems(plan, { jobRoot: path.join(jobRoot, 'stems-job'), ...options, overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: current.sources[o.sourceIndex]?.file, hdr: current.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(current.sources[o.sourceIndex]?.hasAudio) })),
+      const stems = await renderStems(plan, { jobRoot: path.join(jobRoot, 'stems-job'), ...options, overlayClips: await overlayFiles(current, options),
         onProgress(event) { current.progress = Math.round((i + (event.progress ?? 0)) / formats.length * 100); } });
       const item = { id: randomUUID(), runId, revision: current.revision, format: 'stems', name: 'Audio stems (WAV)', output: stems.output, files: stems.files, duration: stems.duration, bytes: stems.files.reduce((a, f) => a + f.bytes, 0), createdAt: new Date().toISOString() };
       current.exports.push(item); results.push(item); await persist(current);
@@ -469,9 +469,10 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     const preset = preview ? { resolution: PREVIEW_SIZES[previewFormat] ?? '1280x720', fps: 30, vertical: previewFormat !== 'landscape' } : EXPORT_PRESETS[format];
     current.message = `Rendering ${override?.label ?? (preview ? 'preview' : preset.name)} (${i + 1}/${formats.length})`;
     const renderStarted = Date.now();
-    const rendered = await renderTrailer(await fitNests(current, plan, options, preset), {
-            jobRoot, output: path.join(jobRoot, `${format}.mp4`), ...preset, ...options, chapters: override ? 'off' : options.chapters, ...(brand ? brandRenderOptions(brand, options) : {}),
-      overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: current.sources[o.sourceIndex]?.file, hdr: current.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(current.sources[o.sourceIndex]?.hasAudio) })),
+    const nested = event => { current.progress = Math.round((i + 0.4 * (event.progress ?? 0)) / formats.length * 100); };
+    const rendered = await renderTrailer(await fitNests(current, plan, options, preset, nested), {
+      jobRoot, output: path.join(jobRoot, `${format}.mp4`), ...preset, ...options, chapters: override ? 'off' : options.chapters, ...(brand ? brandRenderOptions(brand, options) : {}),
+      overlayClips: await overlayFiles(current, options, preset.hdr, nested),
       segmented: options.segmentedRender ?? 'auto', cacheDir: path.join(folder(id), 'render-cache'),
       preview, software: process.env.GAME_TRAILER_STUDIO_SOFTWARE === '1',
       onProgress(event) { current.progress = Math.round((i + (event.progress ?? 0)) / formats.length * 100); },
@@ -484,7 +485,6 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     { // a sample for studio_estimate: how long this computer needs per megapixel-second
       if (rendered.width && rendered.height && rendered.duration > 0 && !rendered.segments?.reused && !rendered.hdr) await recordRenderSample({ width: rendered.width, height: rendered.height, fps: Math.round(rendered.fps) || 30, duration: rendered.duration, renderSeconds: item.renderSeconds, bytes: info.size, format: preview ? 'preview' : format, at: item.createdAt });
     }
-    if (preset.hdr && nests.length) rendered.warnings.push('Nested edits are in the HDR export as normal (SDR) pictures.');
     current.exports.push(item); results.push(item);
     current.warnings.push(...rendered.warnings);
     await persist(current);
@@ -1744,11 +1744,11 @@ async function nestReaches(project, id) {
   return false;
 }
 /** Render a nested edit at one size, or give the render that is still right. `render: false` only looks. */
-async function nestFile(project, { resolution = '1920x1080', vertical = false, fill = false, render = true, onProgress } = {}) {
+async function nestFile(project, { resolution = '1920x1080', vertical = false, fill = false, hdr = false, render = true, onProgress } = {}) {
   if (render) await refreshNests(project, { onProgress });
   // A picture of this moment: the nested edit may be changed by someone else while it renders.
   const child = { ...project, sources: project.sources.map(s => ({ ...s })) };
-  const signature = await nestSignature(child), file = path.join(nestedFolder(child.id), `${signature}-${resolution}.mp4`);
+  const signature = await nestSignature(child), file = path.join(nestedFolder(child.id), `${signature}-${resolution}${hdr ? '-hdr' : ''}.mp4`);
   if (fsSync.existsSync(file)) return { file, signature };
   if (!render) return null;
   await ensureDataRoot(1024 ** 3);
@@ -1756,14 +1756,34 @@ async function nestFile(project, { resolution = '1920x1080', vertical = false, f
   try {
     let plan = validateClips(child.plan.clips, child.sources);
     plan = (await withoutEcho(child, await withStabilization(child, plan), options)).plan;
-    plan = await fitNests(child, { ...plan, clips: plan.clips.map(c => ({ ...c, sourceAspect: sourceAspect(child.sources[c.sourceIndex]) })) }, options, { resolution, vertical, fill }, onProgress);
+    plan = await fitNests(child, { ...plan, clips: plan.clips.map(c => ({ ...c, sourceAspect: sourceAspect(child.sources[c.sourceIndex]) })) }, options, { resolution, vertical, fill, hdr }, onProgress);
     const brand = options.brand ? await readBrandSnapshot(options.brand) : null;
-    const rendered = await renderTrailer(plan, { jobRoot, output: path.join(jobRoot, 'nested.mp4'), resolution, vertical, fill, fps: child.sources.some(s => !s.still && s.video?.fps > 30.5) ? 60 : 30,
+    const rendered = await renderTrailer(plan, { jobRoot, output: path.join(jobRoot, 'nested.mp4'), resolution, vertical, fill, hdr, fps: child.sources.some(s => !s.still && s.video?.fps > 30.5) ? 60 : 30,
       ...options, ...(brand ? brandRenderOptions(brand, options) : {}), segmented: options.segmentedRender ?? 'auto', cacheDir: path.join(folder(child.id), 'render-cache'), software: process.env.GAME_TRAILER_STUDIO_SOFTWARE === '1',
-      overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: child.sources[o.sourceIndex]?.file, hdr: child.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(child.sources[o.sourceIndex]?.hasAudio) })), onProgress });
+      overlayClips: await overlayFiles(child, options, hdr, onProgress), onProgress });
     await fs.rename(rendered.output, file);
   } finally { await fs.rm(jobRoot, { recursive: true, force: true }).catch(() => {}); }
   return { file, signature };
+}
+/** Is there HDR footage in this edit, or in an edit nested in it? Only then a nested edit has more to give an HDR export than its normal render. */
+async function hasHdrInside(project) {
+  const used = new Set([...(project.plan?.clips ?? []), ...(project.options.overlays ?? [])].map(c => c.sourceIndex));
+  for (const [i, s] of project.sources.entries()) if (used.has(i)) {
+    if (s.hdr) return true;
+    const inner = s.nested ? await nestedProject(s) : null;
+    if (inner?.plan && await hasHdrInside(inner)) return true;
+  }
+  return false;
+}
+/** The files of the overlays. In an HDR export an edit nested as an overlay is an HDR picture too. */
+async function overlayFiles(project, options, hdr = false, onProgress) {
+  const out = [];
+  for (const o of options.overlays ?? []) {
+    const source = project.sources[o.sourceIndex], child = hdr && source?.nested ? await nestedProject(source) : null;
+    const deep = child?.plan && await hasHdrInside(child) ? await nestFile(child, { hdr: true, onProgress }) : null;
+    out.push({ ...o, file: deep?.file ?? source?.file, hdr: deep ? 'hlg' : source?.hdr, hasAudio: Boolean(source?.hasAudio) });
+  }
+  return out;
 }
 /** A project as a source record of the edit around it. */
 async function nestSource(child, onProgress) {
@@ -1804,16 +1824,20 @@ async function refreshNests(project, { check = true, only, onProgress } = {}) {
 /**
  * Every format gets the nested edit in its own shape: a 9:16 render shows the 9:16 framing of the shots inside, not a
  * crop of a widescreen picture. Only where nothing on the timeline points at a place in the picture (regions, masks).
+ * An HDR export gets the nested edit in HDR, if there is HDR footage in it.
  */
-async function fitNests(project, plan, options, { resolution, vertical = false, fill = false, render = true }, onProgress, warnings = []) {
+async function fitNests(project, plan, options, { resolution, vertical = false, fill = false, hdr = false, render = true }, onProgress, warnings = []) {
   const [w, h] = resolution.split('x').map(Number), size = nestSize(w, h);
   const out = [];
   for (const c of plan.clips) {
     const source = project.sources[c.sourceIndex], base = { ...c, source: source.nested ? source.file : c.source };
-    if (!source.nested || size === '1920x1080' || c.stabilize > 0 || pointsAtPicture(options)) { out.push(base); continue; }
-    const child = await nestedProject(source);
-    if (!child?.plan) { out.push(base); continue; }
-    const fitted = await nestFile(child, { resolution: size, vertical, fill, render, onProgress });
+    const asIs = size === '1920x1080' || c.stabilize > 0 || pointsAtPicture(options);
+    if (!source.nested || (asIs && !hdr)) { out.push(base); continue; }
+    const child = await nestedProject(source), deep = hdr && Boolean(child?.plan) && await hasHdrInside(child);
+    if (!child?.plan || (asIs && !deep)) { out.push(base); continue; }
+    if (deep) base.hdr = 'hlg';
+    if (asIs) { out.push({ ...base, source: (await nestFile(child, { hdr: true, onProgress })).file }); continue; }
+    const fitted = await nestFile(child, { resolution: size, vertical, fill, hdr: deep, render, onProgress });
     if (!fitted) { warnings.push(`The nested edit "${child.name}" is shown cropped here; a render in this shape frames the shots inside it by themselves.`); out.push(base); continue; }
     out.push({ ...base, source: fitted.file, sourceAspect: w / h, nestedFit: true });
   }
@@ -2620,7 +2644,7 @@ export async function musicFitProject(id, request = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Director 0.10: music — compose locally (fitted to the edit), use your own file, or an online provider with your key.
+// Director 0.10: music — compose locally (fitted to the edit) or use your own file. Free, and nothing goes online.
 
 /** Drop points from the edit: markers named "drop"/"hit", else the end of the hook and a cut around 60 %. */
 export function autoDrops(project) {
@@ -2644,8 +2668,8 @@ function composedAnalysis(report, file, info) {
 }
 export async function musicProject(id, request = {}) {
   const action = request.action ?? 'compose';
-  if (action === 'styles') return { styles: styleList(), moods: Object.keys(MOODS), providers: await providerStatus(), engine: MUSIC_ENGINE_VERSION };
-  if (action === 'provider') return { provider: await saveProviderKey(request.provider ?? 'elevenlabs', request.apiKey ?? '') };
+  if (!['compose', 'use', 'styles'].includes(action)) throw new StudioError('INVALID_ARGUMENTS', `action: compose, use or styles.${['elevenlabs', 'provider'].includes(action) ? ' The paid ElevenLabs service was taken out: everything in the studio is free. compose makes a track on this computer; use takes your own file.' : ''}`);
+  if (action === 'styles') return { styles: styleList(), moods: Object.keys(MOODS), engine: MUSIC_ENGINE_VERSION };
   const project = await getProject(id);
   if (!project.plan) throw new StudioError('PLAN_REQUIRED', 'Create an edit first: music is made to its length.');
   if (active.has(project.status)) throw new StudioError('PROJECT_BUSY', 'Wait until this production has finished.');
@@ -2668,14 +2692,6 @@ export async function musicProject(id, request = {}) {
     const { file } = await checkedFile(request.file, ['.wav', '.mp3', '.ogg', '.m4a', '.flac'], 500 * 1024 ** 2);
     return apply(file, `Music: ${path.basename(file)}`, { note: 'Your own file is used as is; run studio_music_fit to make it end with the edit.' });
   }
-  if (action === 'elevenlabs') {
-    const prompt = request.prompt ? String(request.prompt) : providerPrompt({ style: request.style ?? 'pop', mood: request.mood, bpm: request.bpm, drops, duration, ending: request.ending, extra: request.extra });
-    const out = path.join(folder(id), `music-elevenlabs-${createHash('sha1').update(`${prompt}|${duration}|${Date.now()}`).digest('hex').slice(0, 10)}.mp3`);
-    const made = await elevenLabsCompose({ prompt, seconds: duration, apiKey: request.apiKey, model: request.model, instrumental: request.instrumental !== false }, out);
-    return apply(made.file, `Music generated with ElevenLabs (${Math.round(duration)} s)`, { provider: 'elevenlabs', prompt, songId: made.songId,
-      note: 'Online generation: only the prompt and length were sent. Beat grid is detected from the file; studio_music_fit can tighten the ending.' });
-  }
-  if (action !== 'compose') throw new StudioError('INVALID_ARGUMENTS', 'action: compose, use, elevenlabs, styles or provider.');
   const seed = Number.isInteger(request.seed) ? request.seed : Math.floor(Math.random() * 1e6);
   const spec = { style: request.style ?? 'pop', mood: request.mood, seed, key: request.key, bpm: request.bpm, ending: request.ending ?? 'hit', tail: request.tail, drops, duration, intensity: request.intensity, stems: request.stems === true };
   if (request.dryRun) {

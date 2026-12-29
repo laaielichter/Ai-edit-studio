@@ -1,18 +1,16 @@
-// Director 0.10 editor: compose music with the local music engine, or generate it online with your own key.
+// Director 0.10 editor: compose music with the local music engine.
 import { t } from './i18n.js';
 
 const $ = id => document.getElementById(id);
-let ctx, styles = [], providers = [], lastSeed = null;
+let ctx, styles = [], lastSeed = null;
 
 async function loadStyles() {
   try {
     const data = await ctx.api('/api/studio/music/styles');
-    styles = data.styles; providers = data.providers ?? [];
+    styles = data.styles;
     const sel = $('mg-style'), keep = sel.value || 'pop';
     sel.replaceChildren(...styles.map(s => Object.assign(document.createElement('option'), { value: s.id, textContent: t(s.name), title: t(s.description) })));
     sel.value = styles.some(s => s.id === keep) ? keep : 'pop';
-    const el = providers.find(p => p.id === 'elevenlabs');
-    $('mg-key-state').textContent = el?.configured ? t('saved ✓') : '';
   } catch { /* the music engine needs a 0.10 server */ }
 }
 function drops() {
@@ -46,7 +44,7 @@ async function compose(newSeed) {
 export function renderMusic() {
   if (!ctx?.state.project || !$('mg-compose')) return;
   const busy = ctx.busy() || !ctx.state.clips.length;
-  for (const id of ['mg-compose', 'mg-variation', 'mg-eleven']) $(id).disabled = busy;
+  for (const id of ['mg-compose', 'mg-variation']) $(id).disabled = busy;
 }
 export function onTabMusic(tab) { if (tab === 'audio' && !styles.length) loadStyles(); }
 export function initMusic(context) {
@@ -55,14 +53,5 @@ export function initMusic(context) {
   $('mg-compose').onclick = () => compose(false);
   $('mg-variation').onclick = () => compose(true);
   $('mg-style').onchange = () => { lastSeed = null; };
-  $('mg-key-save').onclick = async () => {
-    try { const d = await ctx.api('/api/studio/music/provider', 'POST', { provider: 'elevenlabs', apiKey: $('mg-key').value }); $('mg-key').value = ''; $('mg-key-state').textContent = d.provider?.configured ? t('saved ✓') : ''; ctx.toast(t(d.provider?.configured ? 'Key saved on this computer.' : 'Key removed.')); }
-    catch (e) { ctx.toast(e.message); }
-  };
-  $('mg-eleven').onclick = async () => {
-    const d = await call({ action: 'elevenlabs', style: $('mg-style').value, mood: $('mg-mood').value || undefined, drops: drops(), ending: $('mg-ending').value, prompt: $('mg-prompt').value.trim() || undefined },
-      t('Generating online with ElevenLabs… (can take a minute)'));
-    if (d) { $('mg-info').textContent = t('ElevenLabs track placed under the edit.'); ctx.toast(t('Online track placed. Fit it to the edit with “Fit music to the edit” if needed.')); }
-  };
   loadStyles();
 }

@@ -148,9 +148,8 @@ Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your n
   given timeline seconds (tempo bends ≤ 6 % per section; impossible ones become accents), the final hit on the last
   bar line before a ring-out. Returns key, bpm, tempo map, sections and downbeats; sets `options.music` with an exact
   beat grid (so `beat_sync` snaps to real beats). `dryRun:true` = the plan without rendering. Same seed = same track.
-- `{action:"use", file}` uses the user's own track (e.g. downloaded from Suno/Udio); `{action:"elevenlabs", prompt?}`
-  generates online with the user's own key (`{action:"provider", provider:"elevenlabs", apiKey}` saves it locally;
-  only the prompt and the length are sent). `{action:"styles"}` lists styles, moods and providers.
+- `{action:"use", file}` uses the user's own track (e.g. downloaded from Suno/Udio). `{action:"styles"}` lists styles
+  and moods. Music is free and made on this computer; no online service is used.
 - Recommended for social edits: cut first, then `studio_music {drops:"auto"}`; put markers named `drop` where the
   music must hit.
 

@@ -32,7 +32,8 @@ editor with `npm start`.
 ## Rules of the codebase
 
 - No runtime dependencies: Node's standard library and FFmpeg only.
-- Footage stays on the user's computer. Nothing is uploaded unless the user picks a cloud provider themselves.
+- Footage stays on the user's computer. Nothing is uploaded.
+- Everything is free and stays free: no paid parts, and nothing that needs a paid service or a key.
 - Every tool is defined once in `src/agent-tools.mjs`; MCP, HTTP and the CLI all read that list. A new tool also
   needs its description, a test, and a line in `AGENTS.md`.
 - Errors are `StudioError` with a stable code (for example `FILE_NOT_FOUND`). Agents match on the code, so keep

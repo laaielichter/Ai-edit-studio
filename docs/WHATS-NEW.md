@@ -3,6 +3,13 @@
 The highlights per version, newest first. The [README](../README.md) has the newest one, and every change is in the
 [CHANGELOG](../CHANGELOG.md).
 
+## 0.20 — edits inside edits, and HDR in and out
+
+- **An edit in an edit** — shots become one clip that you can open again, or a whole other project becomes a clip. Every format
+  frames the shots inside again.
+- **HDR in and out** — HLG and HDR10 footage just works, and exports in 10-bit HLG keep the colours of the normal export.
+- **Masks that move**, and thumbnails with the colour and effects of the edit.
+
 ## 0.19 — colour and effects
 
 - **Effect layers** — 21 effects and 17 looks on a shot, a stretch or the whole edit, with keys, fades and masks.
@@ -125,7 +132,6 @@ The highlights per version, newest first. The [README](../README.md) has the new
   variation* = a new melody and groove. The beat grid is exact, so *Snap cuts to beat* uses the real beats. Optional
   stems (drums, bass, music, effects).
 - **Your own music** stays one click away (*Choose…*), including tracks you made with Suno, Udio and the like.
-- **Online generation (optional)** with your own ElevenLabs key: only the text prompt and the length are sent.
 - Fixes: a sound-effects track that could fill the disk, filter scripts FFmpeg 4.x could not read, stretched history
   cards, clipped right-panel tabs, the start screen's tool count, a review tip that ignored timeline texts.
 

@@ -243,15 +243,6 @@ test('tool catalog: the new tools validate, options are published once, profiles
   assert.deepEqual(Object.keys((await callAgentTool('studio_list', {}, api)).projects[0]).slice(0, 4), ['id', 'name', 'revision', 'status']);
 });
 
-test('music provider: asking without a key reports, it no longer deletes the saved key', async () => {
-  const calls = [];
-  const api = async (route, request) => { calls.push([route, request?.method ?? 'GET']); return route === '/health' ? { service: 'AI Edit Studio', version: '0.13.0' } : { ok: true, providers: [{ id: 'elevenlabs', configured: true }] }; };
-  const status = await callAgentTool('studio_music', { action: 'provider' }, api);
-  assert.equal(status.unchanged, true); assert.ok(!calls.some(([r, m]) => r === '/studio/music/provider' && m === 'POST'), 'nothing was posted');
-  await callAgentTool('studio_music', { action: 'provider', apiKey: '' }, api);
-  assert.ok(calls.some(([r, m]) => r === '/studio/music/provider' && m === 'POST'), 'an explicit empty key removes it');
-});
-
 test('API timeouts: waits and measuring tools get the time the server gives them', () => {
   const id = '00000000-0000-0000-0000-000000000013';
   assert.equal(apiTimeoutMs(`/studio/projects/${id}`), 35_000);

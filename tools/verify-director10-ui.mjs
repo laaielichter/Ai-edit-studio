@@ -1,5 +1,5 @@
 // Director 0.10 editor UI verification: Compose music in the Audio tab (style list, compose, new variation),
-// ElevenLabs block present (no network call), Dutch labels, no JS errors or external requests.
+// Dutch labels, no JS errors or external requests.
 // Usage: node tools/verify-director10-ui.mjs <playwright-module> <browser-exe> <new-output-dir-under-data-root> <project-id-with-an-edit>
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -40,8 +40,6 @@ try {
   p = (await api(`/studio/projects/${copy.id}`)).project;
   assert.notEqual(p.options.music, first);
   pass('new variation makes a different track');
-  assert.equal(await page.locator('#mg-eleven').count(), 1); assert.equal(await page.locator('#mg-key').getAttribute('type'), 'password');
-  pass('ElevenLabs block present (key field is a password field)');
   await page.screenshot({ path: path.join(output, 'director10.png') });
   await page.evaluate(() => localStorage.setItem('studio-lang', 'nl')); await page.reload();
   await page.locator('#lane-video .clip').first().waitFor();

@@ -1,4 +1,4 @@
-// One installer for buyers: data folder, FFmpeg check and every agent door found on this computer —
+// One installer for everybody: data folder, FFmpeg check and every agent door found on this computer —
 // Claude Code (plugin), OpenAI Codex (MCP + skills), Claude Desktop and Cursor (MCP JSON). The OpenAI API
 // needs nothing installed (examples/openai). Each step reports done / skipped / failed; nothing is uploaded.
 import { spawnSync } from 'node:child_process';

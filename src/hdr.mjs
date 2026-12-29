@@ -51,6 +51,17 @@ export function toHlg(kind, { alpha = false, still = alpha } = {}) {
   return `scale=${kind === 'pq' ? 'in_color_matrix=bt2020:in_range=tv:' : still ? '' : 'in_color_matrix=bt709:'}out_range=pc:flags=bicubic,format=${rgb},lut3d=file='${slashes(lut)}':interp=tetrahedral,`
     + `scale=out_color_matrix=bt2020:in_range=pc:out_range=tv:flags=bicubic,format=${yuv},${HLG_TAGS},`;
 }
+/**
+ * Lines that run an 8-bit filter on the 10-bit working picture without losing the two extra bits. The picture goes in four
+ * times, each copy a quarter of an 8-bit step apart: for every 10-bit value v, ⌊v/4⌋ + ⌊(v+1)/4⌋ + ⌊(v+2)/4⌋ + ⌊(v+3)/4⌋ = v,
+ * so the four results added up are the 10-bit result. Only for filters that treat equal frames equally.
+ */
+export function inTenBit(from, to, filter) {
+  const steps = [0, 1, 2, 3], tag = `${to}_ten`;
+  return [`[${from}]format=yuv420p10le,split=4${steps.map(k => `[${tag}${k}]`).join('')}`,
+    ...steps.map(k => { const f = `'4*trunc(min(val+${k},1023)/4)'`; return `[${tag}${k}]lutyuv=y=${f}:u=${f}:v=${f},format=yuv420p,${filter},format=yuv420p10le[${tag}${k}r]`; }),
+    `${steps.map(k => `[${tag}${k}r]`).join('')}mix=inputs=4:weights='1 1 1 1',${HLG_TAGS}[${to}]`];
+}
 /** Filters that show an HDR export of ours on an SDR screen, with the colours its SDR export has; '' for a normal one. */
 export function viewHdr(kind) {
   if (!kind) return '';
@@ -135,7 +146,8 @@ export function hdrGraph(graph, { width, height, fps }) {
   const lines = []; let id = 0;
   for (const line of String(graph).split(';\n').map(l => l.replace(/;?\s*$/, '')).filter(Boolean)) {
     // The grey pictures of masks stay as they are: they are measured in 8-bit steps and never seen.
-    if (/\[fx\w*_(cv|q)\d+\]$/.test(line)) { lines.push(line); continue; }
+    // So do the lines of inTenBit, which are 8 bit on purpose.
+    if (/\[fx\w*_(cv|q)\d+\]$/.test(line) || /_ten\d/.test(line)) { lines.push(line); continue; }
     const [, pads, body, outs] = line.match(/^((?:\[[^\]]+\])*)([\s\S]*?)((?:\[[^\]]+\])*)$/), chain = splitOutside(body, ',');
     let start = pads, done = [];
     // The chain so far ends on a new pad, so a filter that needs more than one input can follow.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 — free, all of it, and 10 bit to the end (73 tools)
+
+- **Everything is free.** The one part that needed a paid account, online music by ElevenLabs, is gone: `studio_music` has no
+  `elevenlabs` and `provider` action any more and says what to use instead. Composing on your own computer and your own files work as before,
+  and tracks you already made stay in your projects. A saved key is no longer read; you can delete `settings/music-providers.json`.
+- **An agent on a free model on your own computer**: `examples/openai/openai-agent.mjs --base-url http://localhost:11434/v1 --model <name>`
+  talks to Ollama, LM Studio and other servers with the Responses API, without a key. It gets the short tool list; `--all-tools` gives all.
+- **HDR export, 10 bit to the end**: stabilised HDR shots and nested edits with HDR footage keep their 10 bits and their highlights. They
+  used to go in as 8-bit or normal pictures, which could show steps in a sky. Without vid.stab in FFmpeg a stabilised HDR shot is still
+  worked out in 8 bit, and the render says so.
+- Fixed: publishing the website could fail because GitHub lists an upload a little later than it was made.
+
 ## 0.20.0 — edits inside edits, HDR in and out, masks that move (73 tools)
 
 - **Nested edits** (Shot tab → Edit in an edit, `studio_nest`). Shots next to each other become a project of their own and one clip
