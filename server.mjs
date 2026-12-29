@@ -14,7 +14,7 @@ import { listProjects, createProject, getProject, projectView, saveProject, anal
   studioEvents, listQueue, importTimeline, cancelQueued, mergeProject, stopJob, resumeJob, waitProject, findClipsProject, qcExport, freezeFrame,
   renderRange, fitDurationProject, sectionsProject, searchTool, assembleProject, syncProject, multicamProject, exportTimelineProject, commentsProject, proxiesProject,
   lutProject, colorMatchProject, stabilizeProject, musicFitProject, audioRepairProject, sfxProject, autoZoomProject, autoBrollProject, compareProject, musicProject, storyApply,
-  retakesProject, censorProject, redactProject, trackProject, scenesProject, checkProject, watchProject, estimateProject, convertExport, localizeProject } from './src/studio.mjs';
+  retakesProject, censorProject, redactProject, effectsProject, trackProject, scenesProject, checkProject, watchProject, estimateProject, convertExport, localizeProject } from './src/studio.mjs';
 import { listRecipes, saveRecipe, getRecipe, startRecipe, recipeRun, listRuns } from './src/recipes.mjs';
 import { setupSpeech } from './src/transcribe.mjs';
 import { PLATFORMS } from './src/autoedit.mjs';
@@ -54,7 +54,7 @@ function json(response, status, value) {
 const NOT_FOUND_CODES = new Set([
   'JOB_NOT_FOUND', 'PROCESS_NOT_FOUND', 'ROUTE_NOT_FOUND',
   'PROJECT_NOT_FOUND', 'REVISION_NOT_FOUND', 'STYLE_NOT_FOUND',
-  'EXPORT_NOT_FOUND', 'SECTION_NOT_FOUND', 'COMMENT_NOT_FOUND',
+  'EXPORT_NOT_FOUND', 'SECTION_NOT_FOUND', 'COMMENT_NOT_FOUND', 'EFFECT_NOT_FOUND',
   'BUILD_NOT_FOUND', 'BRAND_NOT_FOUND', 'RECIPE_NOT_FOUND',
   'RUN_NOT_FOUND', 'UNKNOWN_TOOL',
 ]);
@@ -292,7 +292,7 @@ async function routeApi(request, response, url) {
     request.setTimeout(30 * 60_000);
     return json(response, 201, { ok: true, imported: await importFile(request, url.searchParams.get('name') ?? '') });
   }
-  const studioMatch = pathname.match(/^\/api\/studio\/projects\/([0-9a-f-]+)(?:\/(analyze|replan|export|media|silence|frame|edit|revision|history|diff|restore|insights|review|timeline|storyboard|beats|duplicate|merge|style|captions|auto-edit|transcribe|transcript|text-edit|reframe|publish|publish-file|brand|find-clips|qc|wait|freeze|render-range|retakes|censor|redact|track|scenes|check|watch|estimate|convert|localize|fit-duration|sections|search|assemble|sync|multicam|export-timeline|comments|proxies|lut|color-match|stabilize|music-fit|audio-repair|sfx|auto-zoom|auto-broll|compare|music))?(?:\/(source|thumbnail|export|filmstrip|storyboard|music|narration)\/([0-9a-f-]+))?$/);
+  const studioMatch = pathname.match(/^\/api\/studio\/projects\/([0-9a-f-]+)(?:\/(analyze|replan|export|media|silence|frame|edit|revision|history|diff|restore|insights|review|timeline|storyboard|beats|duplicate|merge|style|captions|auto-edit|transcribe|transcript|text-edit|reframe|publish|publish-file|brand|find-clips|qc|wait|freeze|render-range|retakes|censor|redact|effects|track|scenes|check|watch|estimate|convert|localize|fit-duration|sections|search|assemble|sync|multicam|export-timeline|comments|proxies|lut|color-match|stabilize|music-fit|audio-repair|sfx|auto-zoom|auto-broll|compare|music))?(?:\/(source|thumbnail|export|filmstrip|storyboard|music|narration)\/([0-9a-f-]+))?$/);
   if (studioMatch) {
     const [, id, action, kind, key] = studioMatch;
     const by = client => { const c = String(client || '').trim(); return !c || c === 'editor' ? 'editor' : c === 'cli' ? 'agent' : c.slice(0, 40); };
@@ -322,9 +322,9 @@ async function routeApi(request, response, url) {
     if (method === 'POST') {
       const body = await readJsonBody(request, action === 'transcript' ? 12 * 1024 * 1024 : BODY_LIMIT);
       if (['edit', 'restore', 'analyze', 'replan', 'auto-edit', 'transcribe', 'transcript', 'text-edit', 'reframe', 'brand', 'fit-duration', 'sections', 'assemble', 'multicam', 'comments'].includes(action)) body.author ??= by(request.headers['x-studio-client']);
-      if (['retakes', 'censor', 'redact', 'track', 'scenes', 'localize'].includes(action)) {
+      if (['retakes', 'censor', 'redact', 'effects', 'track', 'scenes', 'localize'].includes(action)) {
         body.author ??= by(request.headers['x-studio-client']);
-        const fn = { retakes: retakesProject, censor: censorProject, redact: redactProject, track: trackProject, scenes: scenesProject, localize: localizeProject }[action];
+        const fn = { retakes: retakesProject, censor: censorProject, redact: redactProject, effects: effectsProject, track: trackProject, scenes: scenesProject, localize: localizeProject }[action];
         return json(response, 200, { ok: true, ...(await fn(id, body)) });
       }
       if (action === 'check') { request.setTimeout(900_000); return json(response, 200, { ok: true, check: await checkProject(id, body) }); }

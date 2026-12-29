@@ -1,11 +1,11 @@
 # AI Edit Studio — agent quickstart (English)
 
 AI Edit Studio is a **local-first video editor** (Windows beta; Node 20+ and FFmpeg). One engine,
-four doors for agents, all exposing the **same 71 tools with the same JSON schemas**:
+four doors for agents, all exposing the **same 72 tools with the same JSON schemas**:
 
 | Door | How | Best for |
 | --- | --- | --- |
-| **Claude Code plugin** | `/plugin marketplace add <repo folder>`, `/plugin install ai-edit-studio@ai-edit-studio` | MCP server + workflow skills (`viral-short`, `long-to-shorts`, `talking-head`, `game-trailer`, `quality-gate`, `troubleshoot`) + `video-director` agent |
+| **Claude Code plugin** | `/plugin marketplace add <repo folder>`, `/plugin install ai-edit-studio@ai-edit-studio` | MCP server + workflow skills (`viral-short`, `long-to-shorts`, `talking-head`, `color-and-effects`, `game-trailer`, `quality-gate`, `troubleshoot`) + `video-director` agent |
 | **OpenAI Codex** | `node cli.mjs codex-setup` (MCP + skills) or the Codex plugin (`plugins/ai-edit-studio`, `codex-setup --plugin`) | Codex app, CLI, IDE |
 | **MCP (stdio)** | `npx -y ai-edit-studio mcp`, or `node mcp.mjs` as a subprocess; `claude mcp add ai-edit-studio -- npx -y ai-edit-studio mcp` | Claude Code, Claude Desktop, Cursor, Codex, any MCP client |
 | **HTTP** | `GET /api/agent/tools` (`?format=openai` for OpenAI function tools), `POST /api/agent/call {name, arguments}` or `POST /api/agent/tools/{name}` | OpenAI function calling, LangChain, n8n, custom agents |
@@ -17,6 +17,19 @@ four doors for agents, all exposing the **same 71 tools with the same JSON schem
 Set up every agent app at once: `node cli.mjs install` (see INSTALL.md). The server listens on `http://127.0.0.1:32146` (env `GAME_TRAILER_STUDIO_PORT`). CLI and MCP start
 the hidden daemon when needed; HTTP callers start it with `node server.mjs` or the start script.
 Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your name on every revision.
+
+## New in 0.19 — colour and effects (72 tools)
+
+- `studio_effects` puts layers over the edit: `{action:"add", effect:{type, clip?|at, end, amount|keys, mask?}}`, or a look:
+  `{action:"preset", preset:"beat-punch", on:"beats", every:4}`. `dryRun:true, image:true` returns the picture and saves nothing.
+  With `clip` the seconds are SOURCE seconds and the layer follows the shot; without it they are TIMELINE seconds. In
+  `studio_edit`: `add_effect`, `update_effect`, `remove_effect`. Everything it takes: `studio_guide {topic:"effects"}`.
+- `studio_frame {projectId, at}` is one frame of the EDIT at a timeline second: grade, effects, layers, texts and captions, without a
+  render. Look after every visual change.
+- `{op:"set", clip, grade:{…}}` is pro colour on a shot (curves, colour families, wheels); `volume:[[source second, 0–2], …]`
+  moves its sound. Overlays in mode `pip` take `x`, `y`, `rotate`, `opacity`, `blend` and `keys`.
+- A story document takes `effects:[{preset|type, scene?|at, beats|until, on?, every?}]`, timed in beats.
+- Hiding something for privacy stays `studio_redact` or `studio_track_subject`, not a pixelate effect.
 
 ## New in 0.18 — camera points (71 tools)
 

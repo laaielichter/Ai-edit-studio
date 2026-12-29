@@ -7,7 +7,7 @@ import { findFfmpegTools, inspectFfmpeg, verifyVideo, probeMedia, filterComplexF
 import { runProcess } from './process.mjs';
 import { normalizeFinish, normalizeTransform, normalizeTransition, colorFilter, gradeFilter } from './finishing.mjs';
 import { audioRepairChain, SFX } from './polish.mjs';
-import { overlapOf, normalizeTexts, insetBox, cameraPath } from '../public/edit-ops.js';
+import { overlapOf, normalizeTexts, insetBox, cameraPath, layerPath } from '../public/edit-ops.js';
 import { normalizeCaptions, mapCaptions, toSrt } from '../public/captions.js';
 import { chapterMarks, chapterMetadata } from './longform.mjs';
 
@@ -46,10 +46,13 @@ function encoderArguments(info, preview, maxBytes, duration) {
 }
 
 import { filterColors } from './render-colors.mjs';
+import { interpolateKeys } from '../public/edit-ops.js';
 import { trackedRegions, movingRegionFilter, framingAt, followPath, pathExpression, normalizeTracks } from './track.mjs';
 import { regionFilter, regionsForFrame, framingMap, timelineRanges, maskText, maskWordList, censorSet, normalizeRegions, normalizeBleeps, normalizeInsets } from './pro.mjs';
 export { filterColors };
 import { buildAss, fontFamily } from './captions-ass.mjs';
+import { effectLines, withGrades } from './effects.mjs';
+import { normalizeEffects, resolveEffects } from '../public/effects.js';
 
 /** Characters per line of burned-in text; studio_watch draws the same lines to measure where they land. */
 export const captionWrapMax = (style, vertical) => (style === 'bold' ? (vertical ? 16 : 30) : vertical ? 24 : 44);
@@ -163,7 +166,7 @@ export function buildFilter(plan, {
   voiceEnhance = 'off', loudnessTarget = null, overlays = [], overlayInputs = [], overlayAudioInputs = [],
   stage = 'full', programAudioInput = 1,
   lutFile = null, lutStrength = 1, progressBar = 'off', timeOffset = 0, programDuration = null, sfxInputIndex = null, audioRepair = null, legacyTemperature = false,
-  masterLimiter = true, regions = [], tracks = [], insets = [], bleeps = [], waveform = 'off',
+  masterLimiter = true, effects = [], regions = [], tracks = [], insets = [], bleeps = [], waveform = 'off',
   videoInputs = plan.clips.map((_, i) => i), audioInputs = plan.clips.map((_, i) => i),
 }) {
   const lines = [];
@@ -204,7 +207,7 @@ export function buildFilter(plan, {
       videoInput = `stab${index}`;
     }
     const color = colorFilter(clip, { legacyTemperature });
-    lines.push('[' + videoInput + ']setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (color ? ',' + color : '') + '[timed' + index + ']');
+    lines.push('[' + videoInput + ']setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (color ? ',' + color : '') + (clip.gradeFile ? `,lut3d=file='${filterPath(clip.gradeFile)}':interp=tetrahedral` : '') + '[timed' + index + ']');
     videoInput = 'timed' + index;
     // Insets: parts of the same picture (face cam, map, score) that an upright frame shows a second time.
     const pinned = height > width * 1.1 ? insets.filter(g => g.sourceIndex === undefined || g.sourceIndex === clip.sourceIndex) : [];
@@ -305,7 +308,7 @@ export function buildFilter(plan, {
     if (!(d >= 0.1) || overlayInputs[k] == null) return;
     const fade = Math.min(o.fade ?? 0, d / 3);
     let chain = `[${overlayInputs[k]}:v:0]setpts=PTS-STARTPTS,trim=duration=${d.toFixed(3)},fps=${fps},`;
-    let x = '0', y = '0';
+    let x = '0', y = '0', moving = null, placed = false;
     const enable = `enable='between(t,${o.at.toFixed(3)},${(o.at + d).toFixed(3)})'`;
     if (o.mode === 'full') chain += `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},setsar=1,`;
     else if (o.mode === 'split') {
@@ -319,12 +322,22 @@ export function buildFilter(plan, {
       lines.push(`[sp${k}a][sp${k}c]overlay=x=${o.position === 'left' ? hw : 0}:y=${o.position === 'top' ? hh : 0}:eof_action=pass:${enable}[sp${k}]`);
       base = `sp${k}`;
     } else {
-      const w = Math.round(Math.min(0.9, (o.size ?? 0.32) * (height > width ? 1.6 : 1)) * width / 2) * 2, b = Math.max(2, Math.round(width / 320)), m = Math.round(Math.min(width, height) * 0.04);
+      const path = o.keys?.length ? layerPath(o) : null, wide = height > width ? 1.6 : 1, free = path || o.x !== undefined;
+      const biggest = path ? Math.max(...path.map(p => p[3])) : o.size ?? 0.32;
+      const w = Math.round((free ? Math.min(2, biggest * wide) : Math.min(0.9, biggest * wide)) * width / 2) * 2, b = Math.max(2, Math.round(width / 320)), m = Math.round(Math.min(width, height) * 0.04);
       // A keyed layer (green screen) is a cut-out: no white frame around it.
       chain += o.key ? `scale=${w}:-2:flags=lanczos,setsar=1,` : `scale=${w}:-2:flags=lanczos,pad=iw+${b * 2}:ih+${b * 2}:${b}:${b}:color=white@0.9,setsar=1,`;
+      if (o.rotate) chain += `format=yuva420p,rotate=${(o.rotate * Math.PI / 180).toFixed(5)}:ow=rotw(${(o.rotate * Math.PI / 180).toFixed(5)}):oh=roth(${(o.rotate * Math.PI / 180).toFixed(5)}):c=black@0,`;
+      if (path) moving = path;
       const [py, px] = o.position === 'center' ? ['center', 'center'] : o.position.split('-');
       x = px === 'left' ? String(m) : px === 'right' ? `W-w-${m}` : '(W-w)/2';
       y = py === 'top' ? String(m) : py === 'bottom' ? `H-h-${m}` : '(H-h)/2';
+      if (free) {
+        placed = true;
+        // Its middle at fractions x, y of the frame; keys move it (seconds of the layer → seconds of the programme).
+        const along = k => (path ? `(${pathExpression(path.map(p => [p[0] + o.at, p[k]]))})` : String(k === 1 ? o.x : o.y));
+        x = `W*${along(1)}-w/2`; y = `H*${along(2)}-h/2`;
+      }
     }
     if (o.key) {
       // Chroma key: the key colour becomes transparent; green/blue spill on edges is pulled back.
@@ -332,9 +345,26 @@ export function buildFilter(plan, {
       const spill = g > r && g > bl ? ',despill=type=green' : bl > r && bl > g ? ',despill=type=blue' : '';
       chain += `chromakey=color=0x${o.key.slice(1)}:similarity=${(o.keySimilarity ?? 0.3).toFixed(3)}:blend=${(o.keyBlend ?? 0.08).toFixed(3)}${spill},`;
     }
-    chain += `format=yuva420p${fade > 0 ? `,fade=t=in:st=0:d=${fade.toFixed(3)}:alpha=1,fade=t=out:st=${(d - fade).toFixed(3)}:d=${fade.toFixed(3)}:alpha=1` : ''},setpts=PTS-STARTPTS+${o.at.toFixed(3)}/TB[ov${k}]`;
+    chain += 'format=yuva420p';
+    if (moving) {
+      const biggest = Math.max(...moving.map(p => p[3]));
+      if (moving.some(p => p[4] !== 1)) {
+        // Opacity along the keys: one command per frame while it changes.
+        const name = `colorchannelmixer@ov${k}`, set = []; let last = null;
+        for (let f = 0; f <= Math.min(d, moving.at(-1)[0] + 0.05) * fps; f++) { const v = interpolateKeys(moving, f / fps)[4].toFixed(3); if (v !== last) set.push(`${Math.max(0, (f - 0.4) / fps).toFixed(4)} ${name} aa ${v}`); last = v; }
+        chain += `,sendcmd=c='${set.join(';')}',${name}=aa=${moving[0][4].toFixed(3)}`;
+      }
+      if (moving.some(p => p[3] !== biggest)) { const part = `(${pathExpression(moving.map(p => [p[0], p[3] / biggest]))})`; chain += `,scale=w='max(2,2*trunc(iw*${part}/2))':h='max(2,2*trunc(ih*${part}/2))':eval=frame:flags=bicubic`; }
+    } else if ((o.opacity ?? 1) < 1) chain += `,colorchannelmixer=aa=${o.opacity.toFixed(3)}`;
+    chain += `${fade > 0 ? `,fade=t=in:st=0:d=${fade.toFixed(3)}:alpha=1,fade=t=out:st=${(d - fade).toFixed(3)}:d=${fade.toFixed(3)}:alpha=1` : ''},setpts=PTS-STARTPTS+${o.at.toFixed(3)}/TB[ov${k}]`;
     lines.push(chain);
-    lines.push(`[${base}][ov${k}]overlay=x=${x}:y=${y}:eof_action=pass:enable='between(t,${o.at.toFixed(3)},${(o.at + d).toFixed(3)})'[ob${k}]`);
+    if (o.blend && o.blend !== 'normal') {
+      // The layer on a canvas of the colour that changes nothing in this mode, then mixed with the picture.
+      const neutral = ['multiply', 'darken'].includes(o.blend) ? 'white' : ['overlay', 'softlight'].includes(o.blend) ? '0x808080' : 'black';
+      lines.push(`color=c=${neutral}:s=${width}x${height}:r=${fps}:d=${(plan.actualDuration + 1).toFixed(3)},format=gbrp[bc${k}]`);
+      lines.push(`[bc${k}][ov${k}]overlay=x='${x}':y='${y}':format=gbrp:eof_action=pass:${enable}[bl${k}]`);
+      lines.push(`[${base}]format=gbrp[bb${k}]`, `[bb${k}][bl${k}]blend=all_mode=${o.blend}:${enable},format=yuv420p[ob${k}]`);
+    } else lines.push(`[${base}][ov${k}]overlay=x=${placed ? `'${x}'` : x}:y=${placed ? `'${y}'` : y}:eof_action=pass:${enable}[ob${k}]`);
     base = `ob${k}`;
   });
   let videoChain = `[${base}]null`;
@@ -375,6 +405,15 @@ export function buildFilter(plan, {
       // under a full-frame layer the subject is not in the picture
       hidden: overlays.filter((o, k) => o.mode === 'full' && !o.key && overlayInputs[k] != null).map(o => [offset + o.at + (o.fade ?? 0), offset + o.at + (o.end - o.start) - (o.fade ?? 0)]) });
     if (covered.lines.length || tracked.lines.length) { lines.push(`${videoChain}[rgin]`); lines.push(...covered.lines, ...tracked.lines); videoChain = `[${tracked.output}]null`; }
+  }
+  if (effects.length) {
+    // Effect layers: on the finished picture (grade, LUT, hidden areas), under every text and caption.
+    const aspect = width / height, cover = Boolean(fill) && !vertical, pathOf = clip => paths[plan.clips.indexOf(clip)];
+    const camera = clip => (pathOf(clip)?.[0].length > 3 ? pathOf(clip) : null);
+    const fx = effectLines(effects, { input: 'fxin', width, height, fps, duration: plan.actualDuration, offset: Number(timeOffset) || 0, base: Number(timeOffset) || 0, clips: plan.clips, starts, tracks, filterPath,
+      frameOf: (clip, p) => framingAt(clip, normalizeTransform(clip), p, aspect, { cover, path: pathOf(clip) }),
+      refOf: (clip, p) => framingAt(clip, normalizeTransform(clip), p, 16 / 9, { path: camera(clip) }) });
+    if (fx.lines.length) { lines.push(`${videoChain},format=yuv420p[fxin]`); lines.push(...fx.lines); videoChain = `[${fx.output}]null`; }
   }
   if (title && drawtext) {
     const font = fontFile ? `fontfile='${filterPath(fontFile)}':` : '';
@@ -423,6 +462,8 @@ export function buildFilter(plan, {
   let clipVolumes = '';
   plan.clips.forEach((clip, i) => {
     const from = starts[i] + (i ? overlapOf(plan.clips[i - 1], clip) / 2 : 0), to = starts[i] + clip.duration - (overlapOf(clip, plan.clips[i + 1]) / 2);
+    // Volume points (rubber band): straight lines between points, on top of the volume of the shot.
+    if (clip.volume?.length) clipVolumes += `volume='${pathExpression(clip.volume.map(([s, v]) => [starts[i] + (s - clip.start) / (clip.speed || 1), v]))}':eval=frame:enable='gte(t,${from.toFixed(3)})*lt(t,${to.toFixed(3)})',`;
     if ((clip.gain ?? 1) !== 1) clipVolumes += `volume=${clip.gain}:enable='gte(t,${from.toFixed(3)})*lt(t,${to.toFixed(3)})',`;
   });
   // Apply editorial gains AFTER normalization so quieter and muted clips stay so.
@@ -602,7 +643,7 @@ export async function renderTrailer(plan, {
   captionAnimation = 'none', captionCase = 'normal', voiceEnhance = 'off', loudnessTarget = null, overlayClips = [],
   segmented = 'auto', cacheDir = null, segmentOptions = {},
   lut = '', lutStrength = 1, progressBar = 'off', sfx = [], audioRepair = null, sections = [], markers = [], chapters = 'auto',
-  regions = [], tracks = [], insets = [], bleeps = [], maskWords = [], waveform = 'off',
+  effects = [], regions = [], tracks = [], insets = [], bleeps = [], maskWords = [], waveform = 'off',
   tools = findFfmpegTools(),
   onProgress,
 } = {}) {
@@ -673,6 +714,14 @@ export async function renderTrailer(plan, {
     plan = { ...plan, clips: plan.clips.map(({ stabFile, ...c }) => c) };
   }
   const legacyTemperature = caps.colortemperature === false;
+  let layers;
+  try { layers = resolveEffects(normalizeEffects(effects), plan.clips); } catch (e) { throw new StudioError(e.code ?? 'INVALID_EFFECT', e.message); }
+  if (layers.length || plan.clips.some(c => c.grade)) {
+    const graded = await withGrades(plan.clips, layers);
+    if (caps.lut3d === false && (graded.clips.some(c => c.gradeFile) || graded.effects.some(e => e.lutFile))) warnings.push('This FFmpeg build has no lut3d filter; colour grades were skipped.');
+    const usable = caps.lut3d !== false;
+    plan = { ...plan, clips: usable ? graded.clips : plan.clips }; layers = usable ? graded.effects : graded.effects.filter(e => !e.lutFile);
+  }
 
   const tmpRoot = safeResolveWithin(safeJobRoot, 'tmp');
   await fs.mkdir(tmpRoot, { recursive: true });
@@ -733,7 +782,7 @@ export async function renderTrailer(plan, {
   })();
   const filterOption = file => (ffmpegInfo.capabilities.fileOptions === false ? ['-filter_complex_script', file] : ['-/filter_complex', file]);
   const filterBase = { width, height, fps: outputFps, fontFile, drawtext: ffmpegInfo.capabilities.drawtext, labelFile, label, vertical, cinematic, fill, colors, logoPosition, logoScale, logoOpacity, fontsDir,
-    lutFile, lutStrength, progressBar, programDuration: total, legacyTemperature, regions: cleanRegions, tracks: cleanTracks, insets: cleanInsets, waveform,
+    lutFile, lutStrength, progressBar, programDuration: total, legacyTemperature, effects: layers, regions: cleanRegions, tracks: cleanTracks, insets: cleanInsets, waveform,
     captionStyle: ['box', 'bold', 'minimal'].includes(captionStyle) ? captionStyle : 'box', captionPosition: ['low', 'middle', 'high'].includes(captionPosition) ? captionPosition : 'low' };
   let videoInputs = [], audioInputs = [], segmentReport = null, segmentIntro = null, segmentOutro = null;
   if (segments) {
@@ -892,7 +941,7 @@ export async function renderTrailer(plan, {
     textFiles, videoInputs, audioInputs, colors, logoPosition, logoScale, logoOpacity, assFile, fontsDir,
     voiceEnhance: ['off', 'light', 'strong'].includes(voiceEnhance) ? voiceEnhance : 'off', loudnessTarget: Number.isFinite(Number(loudnessTarget)) && loudnessTarget !== null ? Math.max(-24, Math.min(-9, Number(loudnessTarget))) : null,
     overlays: overlayClips, overlayInputs, overlayAudioInputs, stage: segments ? 'audio' : 'full', programAudioInput: 1,
-    lutFile, lutStrength, progressBar, programDuration: plan.actualDuration, legacyTemperature, sfxInputIndex, audioRepair,
+    lutFile, lutStrength, progressBar, programDuration: plan.actualDuration, legacyTemperature, sfxInputIndex, audioRepair, effects: layers,
     regions: cleanRegions, tracks: cleanTracks, insets: cleanInsets, waveform, bleeps: timelineBleeps,
     captionStyle: ['box', 'bold', 'minimal'].includes(captionStyle) ? captionStyle : 'box',
     captionPosition: ['low', 'middle', 'high'].includes(captionPosition) ? captionPosition : 'low',

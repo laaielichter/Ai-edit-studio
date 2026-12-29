@@ -60,7 +60,7 @@ are verified locally with a test client.
 
 ## Tools
 
-`studio_schema` is the source of truth. Call it first: it returns the current tool names, limits, edit operations, templates and time conventions for this version. The studio exposes the **same 71 tools with the same JSON schemas** through all four agent doors (MCP stdio, the JSON CLI, HTTP/OpenAPI and the plugins) — see `AGENTS.md` for how to connect. Everything below is the output of `node cli.mjs studio schema` on version 0.12.0. Tool names and option names are exact; ask the schema instead of inventing fields.
+`studio_schema` is the source of truth. Call it first: it returns the current tool names, limits, edit operations, templates and time conventions for this version. The studio exposes the **same 72 tools with the same JSON schemas** through all four agent doors (MCP stdio, the JSON CLI, HTTP/OpenAPI and the plugins) — see `AGENTS.md` for how to connect. Everything below is the output of `node cli.mjs studio schema` on version 0.12.0. Tool names and option names are exact; ask the schema instead of inventing fields.
 
 | Tool | What it does |
 | --- | --- |

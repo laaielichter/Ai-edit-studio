@@ -13,7 +13,7 @@ No other editor was installed or timed for it.
 
 **Status:** ✅ the studio handles it · 🟡 partly · ❌ not yet · ★ new since 0.15
 
-## 58 concrete problems
+## 65 concrete problems
 
 ### Losing work and waiting
 
@@ -105,8 +105,20 @@ No other editor was installed or timed for it.
 
 | # | Problem | Seen at | In the studio |
 | --- | --- | --- | --- |
-| 57 | A long tool list fills the context | rivals with 85 to 205 tools (their READMEs) | 🟡 71 tools, 22k tokens; short list of 30 |
+| 57 | A long tool list fills the context | rivals with 85 to 205 tools (their READMEs) | 🟡 72 tools, 22k tokens; short list of 31 |
 | 58 | After a broken connection the agent does not know what is done | own test | ★ job status `interrupted` or `stopped`, and resume |
+
+### Colour and effects (added 29 December 2026, for 0.19)
+
+| # | Problem | Seen at | In the studio |
+| --- | --- | --- | --- |
+| 59 | The new colour panel misses precise curves and sliders of the old one | Premiere 27 [20] | ★ curves, sliders, colour families and wheels, on a shot or on a layer |
+| 60 | The path of a mask does not move with keys | Premiere 27 [20] | 🟡★ a mask follows a tracked subject; a drawn shape has no keys of its own |
+| 61 | A tracked mask is lost on the way to the effects program | Premiere to After Effects [20] | ★ no second program: masks, effects and the edit are one timeline |
+| 62 | The assistant in the editor cannot key, trim or set levels, and does not hear the sound | Premiere [21] | ★ agents have the same tools as people, including these; measurements of the sound, not hearing |
+| 63 | Agents get at the editor later, or only in a preview | Premiere, local MCP announced for early 2027 [22] | ✅ MCP, HTTP and CLI now, for every kind of agent |
+| 64 | Automating the editor needs the paid version | Resolve 21.1 [23] | ✅ free, MIT |
+| 65 | An agent changes the look without having seen it | own test | ★ a dry run returns the picture; `studio_frame {at}` in about a second |
 
 ## Matrix
 
@@ -130,10 +142,10 @@ you rely on it. A `?` means: not found, not "no". No product in this table excep
 | Remotion, MoviePy | yes | see licence | no | no | no | code |
 | Kinocut | yes | yes | ? | ? | ? | MCP |
 | SynthCut | yes | yes (GPL) | ? | yes | OTIO | MCP |
-| **AI Edit Studio 0.17** | yes | yes (MIT) | yes | one subject, by pointing | OTIO, FCPXML, XML, EDL | MCP, HTTP, CLI |
+| **AI Edit Studio 0.19** | yes | yes (MIT) | yes | one subject, by pointing | OTIO, FCPXML, XML, EDL | MCP, HTTP, CLI |
 
-Where others clearly do more: colour grading with scopes and nodes (Resolve), nested timelines, masks and effects
-(Premiere, Resolve, Final Cut), generated video (Runway), live collaboration (Resolve, Descript), recording (Descript),
+Where others clearly do more: colour grading with nodes, 10 bit and HDR (Resolve), nested timelines, automatic outlines of people,
+thousands of plug-ins and 3D (Premiere, After Effects, Resolve, Final Cut), generated video (Runway), live collaboration (Resolve, Descript), recording (Descript),
 lossless cutting (LosslessCut), and years of use by many people. Rushcut was on the list too; nothing reliable was found.
 
 ## What was chosen, and why
@@ -176,3 +188,7 @@ The full list with status is in [ROADMAP.md](ROADMAP.md).
 17. [LosslessCut issue 939](https://github.com/mifi/lossless-cut/issues/939)
 18. [OpusClip on its own plans](https://www.opus.pro/blog/descript-vs-capcut)
 19. [Remotion on performance](https://www.remotion.dev/docs/performance)
+20. [Adobe community: a list of bugs in Premiere 2027](https://community.adobe.com/bug-reports-728/adobe-premiere-2027-theres-no-way-to-be-brief-my-bug-list-i-have-encountered-so-far-1660059) (one user)
+21. [ProVideo Coalition on the Premiere AI assistant](https://www.provideocoalition.com/premiere-ai-assistant/amp/)
+22. [No Film School on Adobe's local MCP](https://nofilmschool.com/adobe-local-mcp-integrations)
+23. [No Film School on DaVinci Resolve 21.1](https://nofilmschool.com/davinci-resolve-update-21-1)

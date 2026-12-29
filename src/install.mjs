@@ -115,7 +115,7 @@ export async function install({
       else {
         const added = run(claude, ['plugin', 'marketplace', 'add', engine]);
         const installed = added.ok ? run(claude, ['plugin', 'install', PLUGIN]) : added;
-        steps.push({ step: 'Claude Code', status: installed.ok ? 'done' : 'failed', detail: installed.ok ? 'plugin installed — tools, 6 skills, video-director agent' : installed.output });
+        steps.push({ step: 'Claude Code', status: installed.ok ? 'done' : 'failed', detail: installed.ok ? 'plugin installed — tools, 7 skills, video-director agent' : installed.output });
       }
     }
   }

@@ -57,9 +57,24 @@ start of the chips scene at beat 24. `hook.l1` is the first title line and
 `end.cta` is the end card's call to action when you include a `cta`. A drop can
 use `{ "event": "review.in" }` or `{ "beat": 24 }`. Use an event if it
 should move with the scene, then check that it still sits on a bar line.
-For effects, set `sfx[].at` to an event or beat reference. Text overlays use
+For sound effects, set `sfx[].at` to an event or beat reference. Text overlays use
 the same references in `texts[].at`, plus a duration in `beats` or an end in
 `until`.
+
+`effects` puts looks and hits over the picture, under the texts:
+
+```json
+"effects": [
+  { "preset": "teal-orange" },
+  { "preset": "dream", "scene": "review" },
+  { "preset": "beat-punch", "on": "beats", "every": 4 },
+  { "type": "blur", "at": { "beat": 8 }, "beats": 2, "keys": [[0, 0.6], [2, 0]] }
+]
+```
+
+Without a scene or a time an effect covers the whole video. `on` takes `"beats"`,
+`"cuts"`, `"drops"` or a list of moments. Keys count in beats from the start of
+the layer. `studio_guide {topic:"effects"}` lists the types, looks and masks.
 
 ## Read the warnings
 

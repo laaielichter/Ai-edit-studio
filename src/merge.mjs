@@ -13,8 +13,8 @@ const part = (clip, group) => Object.fromEntries(GROUPS[group].map(f => [f, clip
 const changedParts = (from, to) => Object.keys(GROUPS).filter(g => !same(part(from, g), part(to, g)));
 
 /** Lists that merge item by item. Those with a time on the timeline move along with the shots around them. */
-const LISTS = { texts: ['start', 'end'], markers: ['time'], overlays: ['at'], sfx: ['time'], regions: ['start', 'end'], captions: null, bleeps: null, maskWords: null, tracks: null, sections: null };
-const itemKey = { tracks: x => x.id, sections: x => x.clip };
+const LISTS = { texts: ['start', 'end'], markers: ['time'], overlays: ['at'], sfx: ['time'], regions: ['start', 'end'], captions: null, bleeps: null, maskWords: null, tracks: null, sections: null, effects: ['at', 'end'] };
+const itemKey = { tracks: x => x.id, effects: x => x.id, sections: x => x.clip };
 
 /** A moment of one version → the same picture in the merged edit (by shot id and source second). */
 export function mapTime(t, from, to) {
@@ -105,7 +105,7 @@ export function mergeEdits({ base, mine, theirs, prefer = null, resolve = {} }) 
   for (const key of keys) {
     const b = base.options[key], m = mine.options[key], t = theirs.options[key];
     if (key in LISTS) {
-      const times = LISTS[key], move = (rows, from) => (times && !same(coreClips(from), clips) ? rows.map(x => ({ ...x, ...Object.fromEntries(times.filter(f => x[f] !== undefined && x[f] !== null).map(f => [f, Math.max(0, mapTime(x[f], from, clips))])) })) : rows);
+      const times = LISTS[key], move = (rows, from) => (times && !same(coreClips(from), clips) ? rows.map(x => (key === 'effects' && x.clip ? x : { ...x, ...(key === 'effects' && x.keys ? { keys: x.keys.map(([t, v]) => [Math.max(0, mapTime(t, from, clips)), v]).filter((k, i, all) => !i || k[0] - all[i - 1][0] > 0.005) } : {}), ...Object.fromEntries(times.filter(f => x[f] !== undefined && x[f] !== null).map(f => [f, Math.max(0, mapTime(x[f], from, clips))])) })) : rows);
       const bl = b ?? [], ml = m ?? [], tl = t ?? [], id = itemKey[key] ?? (x => JSON.stringify(x)), has = (list, x) => list.some(y => same(x, y));
       const theirNew = tl.filter(x => !has(bl, x) && !has(ml, x)), theirGone = bl.filter(x => !has(tl, x)), myGone = bl.filter(x => !has(ml, x)), myNew = ml.filter(x => !has(bl, x));
       let rows;
@@ -118,7 +118,9 @@ export function mergeEdits({ base, mine, theirs, prefer = null, resolve = {} }) 
           rows = settle(`option:${key}`, { what: `Both sides changed the same ${key}.`, mine: myNew.slice(0, 5), theirs: theirNew.slice(0, 5) }) === 'theirs' ? move(tl, theirs.clips) : move(ml, mine.clips);
         } else { rows = [...move(ml.filter(x => !has(theirGone, x)), mine.clips), ...move(theirNew, theirs.clips)]; taken.options.push(key); }
       }
-      if (times) rows = rows.filter(x => x.end === undefined || x.end === null || times.length < 2 || x.end - (x.start ?? 0) > 0.1).sort((x, y) => (x[times[0]] ?? 0) - (y[times[0]] ?? 0));
+      if (times) rows = rows.filter(x => x.end === undefined || x.end === null || times.length < 2 || (x.clip && key === 'effects') || x.end - (x.start ?? x.at ?? 0) > 0.1);
+      // Effect layers lie on top of each other in their own order; the rest is a list in time.
+      if (times && key !== 'effects') rows = rows.sort((x, y) => (x[times[0]] ?? 0) - (y[times[0]] ?? 0));
       if (rows.length || b !== undefined || m !== undefined) options[key] = rows;
       continue;
     }
@@ -127,6 +129,7 @@ export function mergeEdits({ base, mine, theirs, prefer = null, resolve = {} }) 
     if (t === undefined) delete options[key]; else options[key] = t;
     taken.options.push(key);
   }
+  if (options.effects) { const known = new Set(clips.map(c => c.id)), n = options.effects.length; options.effects = options.effects.filter(e => !e.clip || known.has(e.clip)); if (options.effects.length < n) notes.push('An effect of a shot that is gone was left out.'); }
   if (options.sections) { const known = new Set(clips.map(c => c.id)), n = options.sections.length; options.sections = options.sections.filter(s => known.has(s.clip)); if (options.sections.length < n) notes.push('A chapter whose first shot is gone was left out.'); }
   return { clips, options, conflicts, open: conflicts.filter(c => !c.resolved).length, taken, notes };
 }

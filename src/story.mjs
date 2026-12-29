@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { StudioError } from './paths.mjs';
 import { runProcess } from './process.mjs';
 import { STYLES, MOODS } from './music/compose.mjs';
+import { normalizeEffect, presetEffects } from '../public/effects.js';
 
 export const STORY_VERSION = 'aes.story/1';
 export const STORY_ENGINE_VERSION = 1;
@@ -253,7 +254,7 @@ function resolveTime(ref, events, beat, where) {
  * Keys every story object may carry. A key outside these lists is dropped without a word today, which is how
  * a top-level `bpm` builds a story at 120 BPM instead of the tempo that was asked for (#106).
  */
-const STORY_KEYS = ['version', 'name', 'deliver', 'size', 'safeArea', 'fps', 'music', 'style', 'scenes', 'texts', 'sfx', 'drops'];
+const STORY_KEYS = ['version', 'name', 'deliver', 'size', 'safeArea', 'fps', 'music', 'style', 'scenes', 'texts', 'sfx', 'drops', 'effects'];
 const MUSIC_KEYS = ['bpm', 'style', 'mood', 'seed', 'file', 'gain', 'ending'];
 const STYLE_KEYS = ['accent', 'accent2', 'ink', 'muted', 'panel', 'background', 'font', 'fontBody', 'fontMono', 'fontsDir', 'grain', 'grid', 'glow'];
 const SCENE_BASE = ['id', 'kind', 'beats', 'label', 'transition', 'transitionSeconds', 'text'];
@@ -268,6 +269,7 @@ const SCENE_KIND_KEYS = {
 };
 const TIME_KEYS = ['beat', 'event', 'at', 'offset'];
 const SFX_KEYS = ['kind', ...TIME_KEYS, 'gain'];
+const EFFECT_KEYS = ['type', 'preset', 'scene', 'at', 'until', 'beats', 'on', 'every', 'amount', 'keys', 'ease', 'fadeIn', 'fadeOut', 'mask', 'settings', 'color', 'color2'];
 const TEXT_KEYS = ['text', 'style', 'position', 'at', 'until', 'beats'];
 
 /** Levenshtein distance, enough to name the key a typo was meant to be. */
@@ -328,6 +330,10 @@ function unknownStoryKeys(story) {
   for (const [i, text] of (Array.isArray(story.texts) ? story.texts : []).entries()) {
     unknownKeys(text, TEXT_KEYS, `texts[${i}]`, warnings);
     for (const when of ['at', 'until']) if (isObj(text?.[when])) unknownKeys(text[when], TIME_KEYS, `texts[${i}].${when}`, warnings);
+  }
+  for (const [i, effect] of (Array.isArray(story.effects) ? story.effects : []).entries()) {
+    unknownKeys(effect, EFFECT_KEYS, `effects[${i}]`, warnings);
+    for (const when of ['at', 'until']) if (isObj(effect?.[when])) unknownKeys(effect[when], TIME_KEYS, `effects[${i}].${when}`, warnings);
   }
   for (const [i, drop] of (Array.isArray(story.drops) ? story.drops : []).entries()) unknownKeys(drop, TIME_KEYS, `drops[${i}]`, warnings);
   return warnings;
@@ -438,6 +444,7 @@ export function compileStory(story) {
     return { start, end: Math.min(end, duration), text, style: x.style ?? 'big', position: x.position ?? 'center' };
   });
   for (const s of scenes.filter(x => x.kind === 'footage' && x.text)) texts.push({ start: s.timelineStart, end: s.timelineEnd, ...s.text });
+  const effects = compileEffects(story, { scenes, events, drops, beat, duration });
   // The same range of the same file twice reads as a mistake; refuse it.
   const footage = scenes.filter(s => s.kind === 'footage');
   for (const a of footage) for (const b of footage) {
@@ -447,9 +454,45 @@ export function compileStory(story) {
   }
   return {
     version: STORY_VERSION, name: str(story.name, 100, 'name') || 'Story', deliver, aspect: canvas.aspect, canvas: { w: canvas.w, h: canvas.h }, size, renderFormat: canvas.formats[size],
-    safeArea: safeName, safe, fps, bpm, beat: r3(beat), bar: r3(bar), totalBeats, duration, style, music: { ...music, bpm }, scenes, events, drops, sfx, texts,
+    safeArea: safeName, safe, fps, bpm, beat: r3(beat), bar: r3(bar), totalBeats, duration, style, music: { ...music, bpm }, scenes, events, drops, sfx, texts, effects,
     cuts: scenes.slice(1).map(s => s.timelineStart), warnings,
   };
+}
+
+/** Effect layers of a story, in seconds of the timeline: a scene, a stretch between two moments, or hits on beats, cuts, drops or events. */
+function compileEffects(story, { scenes, events, drops, beat, duration }) {
+  if (story.effects === undefined) return [];
+  if (!Array.isArray(story.effects)) fail('effects must be a list.');
+  const out = [];
+  for (const [i, e] of story.effects.entries()) {
+    const where = `effects[${i}]`;
+    if (!isObj(e) || (e.preset === undefined) === (e.type === undefined)) fail(`${where}: give a type or a preset (studio_guide {topic:"effects"} lists them).`);
+    const time = (value, name) => r3(resolveTime(value, events, beat, `${where}.${name}`));
+    const scene = e.scene === undefined ? null : scenes.find(x => x.id === e.scene) ?? fail(`${where}: there is no scene "${e.scene}".`);
+    const at = e.at !== undefined ? time(e.at, 'at') : scene ? scene.timelineStart : 0;
+    const end = Math.min(duration, e.until !== undefined ? time(e.until, 'until') : e.beats !== undefined ? r3(at + num(e.beats, 4, 0.05, 2048, `${where}.beats`) * beat) : scene ? scene.timelineEnd : duration);
+    if (!(end - at >= 0.03) || at < 0) fail(`${where}: nothing of it is inside the story (${at}–${end} s).`);
+    let times = [];
+    if (e.on !== undefined) {
+      if (e.preset === undefined) fail(`${where}: on belongs to a preset, such as beat-punch.`);
+      const every = Math.round(num(e.every, 1, 1, 64, `${where}.every`));
+      if (Array.isArray(e.on)) times = e.on.slice(0, 600).map((t, k) => time(t, `on[${k}]`));
+      else if (e.on === 'beats') times = Array.from({ length: Math.min(4000, Math.floor(duration / beat + 1e-6)) }, (_, k) => r3(k * beat));
+      else if (e.on === 'cuts') times = scenes.slice(1).map(x => x.timelineStart);
+      else if (e.on === 'drops') times = drops.map(d => d.time);
+      else fail(`${where}: on must be "beats", "cuts", "drops" or a list of moments [{beat}, {event}].`);
+      times = times.filter(t => t >= at - 1e-6 && t < end - 1e-6).filter((_, k) => k % every === 0);
+      if (!times.length) fail(`${where}: on finds no moment between ${at} and ${end} s.`);
+    }
+    try {
+      const { preset, scene: _s, at: _a, until, beats, on, every, ...own } = e;
+      if (preset !== undefined) { if (own.keys || own.settings) fail(`${where}: keys and settings belong to a type, not to a preset.`); out.push(...presetEffects(preset, { at, end, amount: e.amount, mask: e.mask, color: e.color, times })); }
+      // Keys count in beats from the start of the layer.
+      else out.push(normalizeEffect({ ...own, ...(own.keys ? { keys: own.keys.map(k => [r3(at + Number(k?.[0]) * beat), k?.[1]]) } : {}), at, end }));
+    } catch (x) { if (x instanceof StudioError) throw x; fail(`${where}: ${x.message}`); }
+  }
+  if (out.length > 60) fail(`effects: ${out.length} layers; a video can have 60.`);
+  return out.map((e, k) => ({ ...e, id: `fx${k + 1}` }));
 }
 
 /** A compact view of a compiled story for dry runs and build results. */
@@ -458,7 +501,7 @@ export function storySummary(c) {
     name: c.name, deliver: c.deliver, size: c.size, renderFormat: c.renderFormat, bpm: c.bpm, beat: c.beat, bar: c.bar, totalBeats: c.totalBeats,
     bars: c.totalBeats === null ? null : r3(c.totalBeats / 4), duration: c.duration,
     scenes: c.scenes.map(s => ({ id: s.id, kind: s.kind, beats: s.beats ?? null, start: s.timelineStart, end: s.timelineEnd, transition: s.transition, ...(s.transitionSeconds ? { transitionSeconds: s.transitionSeconds } : {}) })),
-    cuts: c.cuts, events: c.events, drops: c.drops, sfx: c.sfx.length, texts: c.texts.length, warnings: c.warnings,
+    cuts: c.cuts, events: c.events, drops: c.drops, sfx: c.sfx.length, texts: c.texts.length, effects: c.effects.length, warnings: c.warnings,
   };
 }
 
@@ -737,7 +780,8 @@ export const STORY_GUIDE = {
     'card/end': '{kind:"card/end", beats, title, tagline? (\\n for lines), cta? (shown as "$ cta"), url?, logo? (absolute PNG)} — end card. Events: <id>.cta.',
     footage: '{source:"/abs/clip.mp4", start, beats|end, framing?:"fill", zoom?, zoomEnd?, focusX?, focusXEnd?, brightness?, contrast?, saturation?, temperature?, gain?, text?} — no events inside; use {beat} there. A source range can be used once.',
   },
-  story: '{version:"aes.story/1", name, deliver:"vertical-share"|"landscape-share"|"square"|"portrait", size:"720"|"1080"|"1440"|"4k", safeArea:"story"|"reels"|"tiktok"|"shorts"|"none", fps?, music:{bpm, style?, mood?, seed?, file?} (style composes a track, file uses yours, neither = silent), style:{accent, accent2, ink, muted, panel, background:{from,to}, font?, fontBody?, fontMono?, fontsDir?, grain?, grid?, glow?}, scenes:[…], drops?:[{beat}|{event}], sfx?:[{kind:"whoosh"|"hit"|"pop"|"riser"|"click"|"drop", at:{event}|{beat}, gain?}], texts?:[{text, at, beats|until, style?, position?}]}',
+  story: '{version:"aes.story/1", name, deliver:"vertical-share"|"landscape-share"|"square"|"portrait", size:"720"|"1080"|"1440"|"4k", safeArea:"story"|"reels"|"tiktok"|"shorts"|"none", fps?, music:{bpm, style?, mood?, seed?, file?} (style composes a track, file uses yours, neither = silent), style:{accent, accent2, ink, muted, panel, background:{from,to}, font?, fontBody?, fontMono?, fontsDir?, grain?, grid?, glow?}, scenes:[…], drops?:[{beat}|{event}], sfx?:[{kind:"whoosh"|"hit"|"pop"|"riser"|"click"|"drop", at:{event}|{beat}, gain?}], texts?:[{text, at, beats|until, style?, position?}], effects?:[{type|preset, scene?:id, at?, until?|beats?, on?:"beats"|"cuts"|"drops"|[{event}|{beat}], every?, amount?, keys?:[[beat of the layer, 0–1]], fadeIn?, fadeOut?, mask?, color?, settings?}]}',
+  effects: 'Looks, light and hits over the picture, under the texts: {preset:"teal-orange"} for the whole video, {preset:"dream", scene:"s2"}, {preset:"beat-punch", on:"beats", every:4}, {preset:"impact-shake", on:[{event:"big.in"}]}, {type:"blur", at:{beat:8}, beats:2, keys:[[0,0.6],[2,0]]}. The words of generated scenes are part of the picture, so keep blur and glitch short there. Types, presets, masks and grade settings: studio_guide {topic:"effects"}.',
   checks: 'Warnings: UNKNOWN_KEY (a key the format does not know, with the nearest name), SHORT_SHOT (<0.8 s), READ_TIME (0.4 s + 0.22 s per word), TEXT_DISSOLVE, PARTIAL_BAR, DROP_OFF_BAR. dryRun also checks every footage and music file and each source range, and fails with FILE_NOT_FOUND / INVALID_STORY like the build does. Never invent facts, numbers or quotes: everything on screen must be something the user can stand behind.',
   after: 'studio_apply returns projectId and starts the build: studio_wait {projectId, until:"idle"}. Then studio_storyboard, studio_render {formats:[renderFormat]}, studio_wait, studio_qc. Look at real frames before reporting.',
   example: {

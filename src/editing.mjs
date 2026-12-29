@@ -4,9 +4,10 @@ import { normalizeInsets, normalizeRegions, normalizeBleeps, normalizeMaskWords 
 import path from 'node:path';
 import { StudioError } from './paths.mjs';
 import { buildTrailerPlan } from './planner.mjs';
+import { normalizeEffects, normalizeGrade } from '../public/effects.js';
 import { normalizeFinish, normalizeTransform, normalizeTransition, normalizeColor } from './finishing.mjs';
 import { normalizeCaptions } from '../public/captions.js';
-import { newClipId, LIMITS, overlapOf, normalizeTexts, normalizeOverlays, normalizeSections, normalizeCamera } from '../public/edit-ops.js';
+import { newClipId, LIMITS, overlapOf, normalizeTexts, normalizeOverlays, normalizeSections, normalizeCamera, normalizeVolume } from '../public/edit-ops.js';
 
 export const EXPORT_PRESETS = Object.freeze({
   hd: { name: '720p', resolution: '1280x720', fps: 60 },
@@ -132,6 +133,7 @@ export function normalizeOptions(value = {}) {
     waveform: oneOf(value.waveform, 'off', ['off', 'bottom', 'center', 'top'], 'Waveform'),
     tracks: (() => { try { return normalizeTracks(value.tracks ?? []); } catch (e) { throw new StudioError('INVALID_TRACK', e.message); } })(),
     insets: (() => { try { return normalizeInsets(value.insets ?? []); } catch (e) { throw new StudioError('INVALID_INSET', e.message); } })(),
+    effects: (() => { try { return normalizeEffects(value.effects ?? []); } catch (e) { throw new StudioError(e.code ?? 'INVALID_EFFECT', e.message); } })(),
     regions: (() => { try { return normalizeRegions(value.regions ?? []); } catch (e) { throw new StudioError('INVALID_REGION', e.message); } })(),
     bleeps: (() => { try { return normalizeBleeps(value.bleeps ?? []); } catch (e) { throw new StudioError('INVALID_BLEEP', e.message); } })(),
     maskWords: (() => { try { return normalizeMaskWords(value.maskWords ?? []); } catch (e) { throw new StudioError('INVALID_BLEEP', e.message); } })(),
@@ -167,6 +169,11 @@ function cameraOf(row, index) {
   if (!Array.isArray(row.camera) || !row.camera.length || row.framing !== 'fill') return {};
   try { return { camera: normalizeCamera(row.camera) }; } catch (e) { throw new StudioError('INVALID_CLIP', `Clip ${index + 1}: ${e.message}`); }
 }
+/** Pro colour and volume points of a clip row, checked. */
+function gradeOf(row, index) {
+  try { const grade = normalizeGrade(row.grade), volume = normalizeVolume(row.volume); return { ...(grade ? { grade } : {}), ...(volume ? { volume } : {}) }; }
+  catch (e) { throw new StudioError(e.code === 'INVALID_GRADE' ? e.code : 'INVALID_CLIP', `Clip ${index + 1}: ${e.message}`); }
+}
 /** Only indices of already registered media are accepted, never arbitrary paths. */
 export function validateClips(rows, sources) {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > LIMITS.clips) {
@@ -196,7 +203,7 @@ export function validateClips(rows, sources) {
       id, label: text(row.label, 60),
       ...normalizeTransform(row), ...normalizeTransition(index === 0 ? {} : row), ...normalizeColor(row),
       sourceIndex, source: source.file, sourceName: path.basename(source.file),
-      start, end, duration, speed, gain, sourceDuration: end - start, hasAudio: Boolean(source.hasAudio), ...(audioShift && index ? { audioShift } : {}), ...(stabilize ? { stabilize } : {}), ...(row.locked === true ? { locked: true } : {}), ...(typeof row.follow === 'string' && /^[a-z0-9]{1,24}$/.test(row.follow) && row.framing === 'fill' ? { follow: row.follow } : {}), ...cameraOf(row, index),
+      start, end, duration, speed, gain, sourceDuration: end - start, hasAudio: Boolean(source.hasAudio), ...(audioShift && index ? { audioShift } : {}), ...(stabilize ? { stabilize } : {}), ...(row.locked === true ? { locked: true } : {}), ...(typeof row.follow === 'string' && /^[a-z0-9]{1,24}$/.test(row.follow) && row.framing === 'fill' ? { follow: row.follow } : {}), ...cameraOf(row, index), ...gradeOf(row, index),
       timelineStart: timeline, order: index + 1,
     };
     clip.overlap = index === 0 ? 0 : overlapOf(clips[index - 1], clip);

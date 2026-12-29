@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/site/assets/icon.png" alt="AI Edit Studio icon" width="96" height="96"></p>
 
-# AI Edit Studio — Director 0.18
+# AI Edit Studio — Director 0.19
 <p align="center"><b>Your footage. Your story. Your studio.</b><br>A local-first video editor for creators and their AI agents.</p>
 <p align="center"><a href="https://laaielichter.github.io/Ai-edit-studio/">Project website</a> · <a href="#install-and-start-windows-beta">Get started</a> · <a href="docs/INTEGRATIONS.md">Connect your agent</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -11,7 +11,7 @@
 ## One studio. Your final cut.
 
 A **local-first video editor** for creators, game developers and their agents. One engine with a
-pro timeline for people and the same 71 tools for agents (MCP, HTTP/OpenAPI, CLI). Your footage never
+pro timeline for people and the same 72 tools for agents (MCP, HTTP/OpenAPI, CLI). Your footage never
 leaves your machine; originals are only read.
 
 *Formerly Game Trailer Studio. Existing projects, storage paths, `GAME_TRAILER_STUDIO_*` settings and the
@@ -19,6 +19,20 @@ leaves your machine; originals are only read.
 [docs/README.nl.md](docs/README.nl.md). Hindi quick start: [docs/README.hi.md](docs/README.hi.md).*
 
 ## What it does
+
+**New in 0.19 — colour and effects**
+
+- **Effect layers** — 21 effects (grade, glow, blur, grain, VHS, glitch, shake, punch zoom and more) on a shot, a stretch or the
+  whole edit. A layer on a shot stays with it when you cut, move or re-time it. Strength moves with keys and fades.
+- **Looks and hits in one click** — 17 presets, from teal and orange to one colour in black and white. Zooms, flashes and glitches
+  land on the beats, the cuts or your markers.
+- **Only a part of the picture** — draw a mask on the monitor, let it follow a subject, or choose one colour.
+- **Pro colour** — highlights, shadows, curves, eight colour families and colour wheels per shot. Save a grade as a .cube LUT.
+- **Free layers and volume points** — place, turn, fade and move a layer over the picture with blend modes; draw the sound of a
+  shot louder and softer.
+- **See it before you render** — the monitor shows it live, and one button (or `studio_frame {at}`) makes the exact frame.
+- **The same for agents** — `studio_effects` tries a layer and returns the picture without saving, and story documents take
+  `effects` in beats.
 
 **New in 0.18 — camera points**
 
@@ -283,7 +297,8 @@ The server binds to `127.0.0.1:32146` only (`GAME_TRAILER_STUDIO_PORT` to change
   subject or swap look-alikes; check the result when privacy depends on it. No generative video, no uploading or publishing.
 - Energy, hook, highlights and Director mode use motion, loudness, scene changes, beats and words — not story or taste.
   Post texts in the publish pack are drafts built only from your own title, brief and call to action.
-- The browser preview approximates look, colour, text and transitions; the FFmpeg render is leading.
+- The browser preview approximates look, colour, effects, text and transitions; the FFmpeg render is leading. **Exact picture**
+  in the Effects tab shows one frame of it.
   Formats the browser cannot play (e.g. some MKV/HEVC) still edit fine; watch the rendered preview.
 - Timelines from and to other editors were tested with reference libraries and Apple's DTD, not inside Premiere, Resolve or
   Final Cut Pro. Effects and grades of other editors do not come along.

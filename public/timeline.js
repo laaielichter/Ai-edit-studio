@@ -14,7 +14,7 @@ export class Timeline {
     this.scroll = root.querySelector('#tracks-scroll'); this.tracks = root.querySelector('#tracks');
     this.ruler = root.querySelector('#ruler'); this.lanes = {
       markers: root.querySelector('#lane-markers'), video: root.querySelector('#lane-video'), audio: root.querySelector('#lane-audio'),
-      music: root.querySelector('#lane-music'), text: root.querySelector('#lane-text') };
+      music: root.querySelector('#lane-music'), effects: root.querySelector('#lane-effects'), text: root.querySelector('#lane-text') };
     this.playheadEl = root.querySelector('#playhead'); this.rangeEl = root.querySelector('#range'); this.dropEl = root.querySelector('#drop-indicator');
     this.pps = 40; this.tool = 'select'; this.snap = true; this.model = null; this.drag = null;
     this.bind();
@@ -45,7 +45,7 @@ export class Timeline {
     this.renderVideo(rows);
     this.renderAudio(rows);
     this.renderMusic(total);
-    this.renderText();
+    this.renderText(); this.renderEffects();
     this.renderPlayhead(model.playhead);
     this.renderRange();
     this.root.classList.toggle('blade', this.tool === 'blade');
@@ -102,7 +102,7 @@ export class Timeline {
       const name = `${r.index + 1}${r.label ? ` · ${r.label}` : ''}`;
       if (r.locked) { n.classList.add('locked'); n.append(el('span', 'lock', '🔒')); }
       n.append(el('span', 'label', w > 40 ? `${name} · ${r.duration.toFixed(1)}s` : String(r.index + 1)));
-      const graded = ['brightness', 'contrast', 'saturation', 'temperature', 'sharpen', 'denoise'].some(k => r[k] !== undefined && r[k] !== false && r[k] !== (k === 'contrast' || k === 'saturation' ? 1 : 0));
+      const graded = ['brightness', 'contrast', 'saturation', 'temperature', 'sharpen', 'denoise', 'grade'].some(k => r[k] !== undefined && r[k] !== false && r[k] !== (k === 'contrast' || k === 'saturation' ? 1 : 0));
       if ((r.speed ?? 1) !== 1 || (r.framing === 'fill') || r.mirror || graded) n.append(el('span', 'badge', [(r.speed ?? 1) !== 1 ? `${r.speed}×` : '', r.framing === 'fill' ? '⛶' : '', r.mirror ? '⇋' : '', graded ? '◐' : ''].filter(Boolean).join(' ')));
       if (r.overlapIn > 0) { const tr = el('div', 'transition', '⧓'); tr.style.left = `${this.x(r.timelineStart)}px`; tr.style.width = `${Math.max(8, r.overlapIn * this.pps)}px`; tr.title = t('Transition {tr} · {s} s · click the shot on the right to change it', { tr: r.transition, s: r.overlapIn.toFixed(2) }); extras.push(tr); }
       const energy = m.curves?.[r.sourceIndex]?.energy;
@@ -167,6 +167,17 @@ export class Timeline {
       const n = el('div', 'cue-block', c.text); n.style.left = `${this.x(c.start)}px`; n.style.width = `${Math.max(3, (c.end - c.start) * this.pps - 1)}px`; n.title = c.text;
       n.onclick = e => { e.stopPropagation(); this.cb.seek(c.start); };
       return n;
+    }));
+  }
+
+  /** Effect layers, thin and stacked: click to open one. The lane is there only when there are effects. */
+  renderEffects() {
+    const lane = this.lanes.effects; if (!lane) return; const rows = this.model.effects ?? [], ends = [];
+    this.root.classList.toggle('has-effects', rows.length > 0);
+    lane.replaceChildren(...rows.map(e => {
+      let line = ends.findIndex(x => x <= e.at + 0.001); if (line < 0) line = ends.length < 3 ? ends.length : ends.indexOf(Math.min(...ends)); ends[line] = e.end;
+      const n = el('div', 'fxblock', e.name); n.style.left = `${this.x(e.at)}px`; n.style.width = `${Math.max(3, (e.end - e.at) * this.pps - 1)}px`; n.style.top = `${1 + line * 8}px`; n.title = `${e.name} · ${formatTime(e.at, 1)}–${formatTime(e.end, 1)}`;
+      n.onclick = ev => { ev.stopPropagation(); this.cb.openEffect?.(e.id); }; return n;
     }));
   }
 

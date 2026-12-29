@@ -1,5 +1,13 @@
-# AI Edit Studio — agent- en vibe-editinterface — Director 0.18
+# AI Edit Studio — agent- en vibe-editinterface — Director 0.19
 
+> **Nieuw in 0.19 (72 tools) — kleur en effecten.** `studio_effects` legt lagen over de montage: `{action:"add",
+> effect:{type, clip?|at, end, amount|keys, mask?}}` of een look `{action:"preset", preset:"beat-punch", on:"beats", every:4}`.
+> `dryRun:true, image:true` geeft het beeld terug en bewaart niets. Met `clip` tellen de seconden in de BRON en volgt de laag het
+> shot; zonder `clip` op de TIJDLIJN. Alles wat kan: `studio_guide {topic:"effects"}`. `studio_frame {at}` is één beeld van de
+> montage zelf, zonder render: kijk na elke zichtbare wijziging. `{op:"set", clip, grade:{…}, volume:[[bronseconde, 0–2], …]}` is
+> pro-kleur en geluidsverloop; een `pip`-laag kent `x, y, rotate, opacity, blend, keys`. Een story neemt `effects` in beats.
+> Iets verbergen voor privacy blijft `studio_redact` of `studio_track_subject`.
+>
 > **Nieuw in 0.18 — camerapunten.** `{op:"set", clip, camera:[[bronseconde, zoom 1–2, focusX, focusY], …]}` beweegt de
 > uitsnede vrij binnen een shot, met een zachte start en stop. `camera:[]` haalt ze weg. Ze vervangen zoom, focus en `follow`.
 >

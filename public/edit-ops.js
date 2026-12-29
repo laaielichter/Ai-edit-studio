@@ -2,13 +2,15 @@
 // The timeline is gapless: every clip follows the previous one, so trims ripple.
 // Clips reference ORIGINAL source time; timeline time is derived.
 
+import { MAX_EFFECTS, carryEffects, normalizeEffect, normalizeEffects, normalizeGrade } from './effects.js';
+
 // `captions` is one line per second of the longest edit: a viewer cannot read more
 // than one cue per second, so a 20-minute edit (`editSeconds`) never needs more
 // lines than it has seconds. It stays its own number because a caption is not a
 // second — the two limits are equal today by that argument, not by accident.
 export const LIMITS = Object.freeze({ clips: 200, editSeconds: 1200, captions: 1200, sources: 24, sourceSeconds: 7200, minSource: 0.5, minTimeline: 0.25, texts: 100, markers: 100, overlays: 50 });
 export const CLIP_FIELDS = Object.freeze(['id', 'sourceIndex', 'start', 'end', 'speed', 'gain', 'framing', 'zoom', 'zoomEnd', 'focusX', 'focusY', 'focusXEnd', 'focusYEnd', 'mirror', 'label', 'audioShift',
-  'transition', 'transitionSeconds', 'brightness', 'contrast', 'saturation', 'temperature', 'sharpen', 'denoise', 'stabilize', 'locked', 'follow', 'camera']);
+  'transition', 'transitionSeconds', 'brightness', 'contrast', 'saturation', 'temperature', 'sharpen', 'denoise', 'stabilize', 'locked', 'follow', 'camera', 'grade', 'volume']);
 /** Transition INTO a clip from the previous one. Keys are FFmpeg xfade names (plus cut). */
 export const TRANSITIONS = Object.freeze({
   cut: 'Cut', fade: 'Dissolve', fadeblack: 'Dip to black', fadewhite: 'Dip to white',
@@ -36,6 +38,8 @@ export function normalizeTexts(rows = []) {
 export const OVERLAY_MODES = Object.freeze({ full: 'B-roll (full frame)', pip: 'Picture-in-picture', split: 'Split screen (half the frame)' });
 export const OVERLAY_POSITIONS = Object.freeze({ 'top-right': 'Top right', 'top-left': 'Top left', 'bottom-right': 'Bottom right', 'bottom-left': 'Bottom left', center: 'Center', left: 'Left half', right: 'Right half', top: 'Top half', bottom: 'Bottom half' });
 export const SPLIT_SIDES = Object.freeze(['left', 'right', 'top', 'bottom']);
+/** How a layer mixes with the picture under it; `normal` covers it. Names as in FFmpeg and (with a dash) in CSS. */
+export const BLEND_MODES = Object.freeze({ normal: 'Normal', screen: 'Screen (light leaks, fire, dust on black)', addition: 'Add (light on light)', lighten: 'Lighten', multiply: 'Multiply (paper, ink on white)', darken: 'Darken', overlay: 'Overlay (textures)', softlight: 'Soft light', difference: 'Difference' });
 /** Chroma key colour of an overlay: a name or #rrggbb; '' = no key. */
 export const KEY_COLORS = Object.freeze({ green: '#00ff00', blue: '#0000ff' });
 export function normalizeOverlay(value = {}, index = 0) {
@@ -49,11 +53,46 @@ export function normalizeOverlay(value = {}, index = 0) {
   if (!OVERLAY_POSITIONS[position]) throw new EditError(`Overlay ${index + 1}: position ${Object.keys(OVERLAY_POSITIONS).join('/')}.`, 'INVALID_OVERLAY');
   // A split takes one half of the frame; a corner or "center" is not a half, and a half is not a corner.
   if ((mode === 'split') !== SPLIT_SIDES.includes(position)) throw new EditError(`Overlay ${index + 1}: ${mode === 'split' ? `a split needs position ${SPLIT_SIDES.join('/')}` : `position ${position} is only for mode split`}.`, 'INVALID_OVERLAY');
+  const blend = value.blend ?? 'normal', free = {};
+  if (!BLEND_MODES[blend]) throw new EditError(`Overlay ${index + 1}: blend ${Object.keys(BLEND_MODES).join('/')}.`, 'INVALID_OVERLAY');
+  if (blend !== 'normal' && mode !== 'split') free.blend = blend;
+  if (value.opacity !== undefined && value.opacity !== null && n(value.opacity, 1, 0, 1, 'opacity') !== 1) free.opacity = n(value.opacity, 1, 0, 1, 'opacity');
+  const keyed = Array.isArray(value.keys) && value.keys.length;
+  if (mode !== 'pip' && (keyed || [value.x, value.y, value.rotate].some(v => v !== undefined && v !== null && v !== ''))) throw new EditError(`Overlay ${index + 1}: x, y, rotate and keys are for mode pip.`, 'INVALID_OVERLAY');
+  if (mode === 'pip') {
+    for (const k of ['x', 'y']) if (value[k] !== undefined && value[k] !== null && value[k] !== '') free[k] = n(value[k], 0.5, -0.5, 1.5, k);
+    if ((free.x === undefined) !== (free.y === undefined)) { free.x ??= 0.5; free.y ??= 0.5; }
+    if (value.rotate) { const r = n(value.rotate, 0, -180, 180, 'rotate'); if (r) free.rotate = r; }
+    if (keyed) {
+      if (value.keys.length > 40) throw new EditError(`Overlay ${index + 1}: at most 40 keys.`, 'INVALID_OVERLAY');
+      // A key before second 0 is the start of a movement that was already under way (a range, a cut-off layer).
+      free.keys = value.keys.map(k => {
+        if (!Array.isArray(k) || k.length < 4 || k.length > 5) throw new EditError(`Overlay ${index + 1}: a key is [second of the layer, x, y, size, opacity?].`, 'INVALID_OVERLAY');
+        return [n(k[0], 0, -LIMITS.editSeconds, LIMITS.editSeconds, 'key second'), n(k[1], 0.5, -0.5, 1.5, 'key x'), n(k[2], 0.5, -0.5, 1.5, 'key y'), n(k[3], 0.32, 0.03, 1.5, 'key size'), n(k[4] ?? 1, 1, 0, 1, 'key opacity')];
+      }).sort((a, b) => a[0] - b[0]);
+      if (free.keys.some((k, i) => i && k[0] - free.keys[i - 1][0] < 0.02)) throw new EditError(`Overlay ${index + 1}: two keys are at the same moment.`, 'INVALID_OVERLAY');
+    }
+  }
   const rawKey = String(value.key ?? '').trim().toLowerCase(), key = KEY_COLORS[rawKey] ?? rawKey;
   if (key && !/^#[0-9a-f]{6}$/.test(key)) throw new EditError(`Overlay ${index + 1}: key must be green, blue or a #rrggbb colour.`, 'INVALID_OVERLAY');
-  return { sourceIndex, start, end, at: n(value.at, 0, 0, LIMITS.editSeconds, 'at'), mode, position, size: n(value.size, 0.32, 0.15, 0.7, 'size'),
-    gain: n(value.gain, 0, 0, 2, 'gain'), fade: n(value.fade, mode === 'pip' ? 0.2 : 0, 0, 1, 'fade'),
+  return { sourceIndex, start, end, at: n(value.at, 0, 0, LIMITS.editSeconds, 'at'), mode, position, size: n(value.size, 0.32, 0.05, 1, 'size'),
+    gain: n(value.gain, 0, 0, 2, 'gain'), fade: n(value.fade, mode === 'pip' ? 0.2 : 0, 0, 1, 'fade'), ...free,
     ...(key ? { key, keySimilarity: n(value.keySimilarity, 0.3, 0.01, 1, 'keySimilarity'), keyBlend: n(value.keyBlend, 0.08, 0, 1, 'keyBlend') } : {}) };
+}
+/** Place, size and strength of a picture-in-picture layer at second t of the layer: { x, y (its middle), size, opacity }; x is null for a corner position. */
+export function layerAt(o, t) {
+  if (o.keys?.length) {
+    const k = o.keys, i = k.findIndex(p => p[0] > t);
+    if (i === 0 || i < 0) { const p = i === 0 ? k[0] : k.at(-1); return { x: p[1], y: p[2], size: p[3], opacity: p[4] }; }
+    const a = k[i - 1], b = k[i], p = (t - a[0]) / (b[0] - a[0]), e = p * p * (3 - 2 * p), m = j => a[j] + (b[j] - a[j]) * e;
+    return { x: m(1), y: m(2), size: m(3), opacity: m(4) };
+  }
+  return { x: o.x ?? null, y: o.y ?? null, size: o.size ?? 0.32, opacity: o.opacity ?? 1 };
+}
+/** The same as straight lines for a renderer: [[t, x, y, size, opacity]…]. */
+export function layerPath(o) {
+  const times = new Set(); o.keys.forEach((k, i) => { const q = o.keys[i + 1]; for (let j = 0; j < (q ? 8 : 1); j++) times.add(round(k[0] + (q ? (q[0] - k[0]) * j / 8 : 0))); });
+  return [...times].sort((a, b) => a - b).map(t => { const l = layerAt(o, t); return [t, round4(l.x), round4(l.y), round4(l.size), round4(l.opacity)]; });
 }
 export function normalizeOverlays(rows = []) {
   if (!Array.isArray(rows) || rows.length > LIMITS.overlays) throw new EditError(`At most ${LIMITS.overlays} overlays.`, 'INVALID_OVERLAY');
@@ -138,6 +177,8 @@ export function coreClip(clip) {
   if (row.mirror === false) delete row.mirror;
   if (!row.audioShift) delete row.audioShift;
   if (!row.stabilize) delete row.stabilize;
+  if (!row.grade) delete row.grade;
+  if (!row.volume?.length) delete row.volume;
   if (row.locked !== true) delete row.locked;
   return row;
 }
@@ -271,6 +312,7 @@ const SETTABLE = {
   stabilize: v => num(v, 'stabilize', 0, 1),
   locked: v => { if (typeof v !== 'boolean') throw new EditError('locked: true/false.'); return v; },
   camera: v => (v === null || v === '' || (Array.isArray(v) && !v.length) ? null : normalizeCamera(v)),
+  grade: v => normalizeGrade(v), volume: v => normalizeVolume(v),
   follow: v => { if (v !== null && v !== '' && !/^[a-z0-9]{1,24}$/.test(String(v))) throw new EditError('follow: the id of a track, or "" to stop following.'); return v || ''; },
 };
 function applyProps(clip, props) {
@@ -295,6 +337,8 @@ function applyProps(clip, props) {
   for (const [k, d] of Object.entries(COLOR_DEFAULTS)) if (next[k] === d) delete next[k];
   if (next.audioShift === 0) delete next.audioShift;
   if (next.stabilize === 0) delete next.stabilize;
+  if (!next.grade) delete next.grade;
+  if (!next.volume) delete next.volume;
   if (next.locked === false) delete next.locked;
   return next;
 }
@@ -544,7 +588,9 @@ export function applyOperation(state, operation, context = {}) {
       const overlays = [...(options.overlays ?? [])];
       const i = num(operation.index, 'index', 0, overlays.length - 1);
       const { op: _o, index: _i, ...patch } = operation;
-      overlays[i] = normalizeOverlay({ ...overlays[i], ...patch }, i);
+      // A layer that stops being a picture-in-picture leaves its free place behind.
+      const { x, y, rotate, keys, ...fixed } = overlays[i], was = patch.mode && patch.mode !== 'pip' ? fixed : overlays[i];
+      overlays[i] = normalizeOverlay({ ...was, ...patch }, i);
       options.overlays = overlays.sort((a, b) => a.at - b.at);
       break;
     }
@@ -632,8 +678,34 @@ export function applyOperation(state, operation, context = {}) {
       markers.splice(i, 1); options.markers = markers;
       break;
     }
+    case 'add_effect': {
+      const effects = [...(options.effects ?? [])], given = operation.effect ?? {};
+      if (effects.length >= MAX_EFFECTS) throw new EditError(`At most ${MAX_EFFECTS} effects.`, 'INVALID_EFFECT');
+      const effect = normalizeEffect(given.clip === undefined || given.clip === null || given.clip === '' ? given : { ...given, clip: clips[at(given.clip)].id }, effects.length);
+      if (effects.some(e => e.id === effect.id)) throw new EditError(`There already is an effect ${effect.id}.`, 'INVALID_EFFECT');
+      const where = operation.index === undefined ? effects.length : num(operation.index, 'index', 0, effects.length);
+      effects.splice(where, 0, effect); options.effects = effects;
+      break;
+    }
+    case 'update_effect': case 'remove_effect': {
+      const effects = [...(options.effects ?? [])], i = effects.findIndex(e => e.id === operation.id);
+      if (i < 0) throw new EditError(effects.length ? `No effect ${String(operation.id).slice(0, 24)}. There are: ${effects.map(e => e.id).join(', ')}.` : 'There are no effects.', 'EFFECT_NOT_FOUND');
+      if (op === 'remove_effect') effects.splice(i, 1);
+      else {
+        const patch = operation.effect ?? {}, next = { ...effects[i], ...patch, id: effects[i].id };
+        // null takes a field away; a new fixed strength replaces the keys, and the other way round.
+        for (const k of Object.keys(next)) if (next[k] === null) delete next[k];
+        if (patch.keys && patch.keys.length) delete next.amount; else if (patch.amount !== undefined && patch.amount !== null) { delete next.keys; delete next.ease; }
+        if (patch.type && patch.type !== effects[i].type) { if (patch.settings === undefined) delete next.settings; if (patch.color === undefined) { delete next.color; delete next.color2; } }
+        if (next.clip) next.clip = clips[at(next.clip)].id;
+        const effect = normalizeEffect(next, i), to = operation.index === undefined ? i : num(operation.index, 'index', 0, effects.length - 1);
+        effects.splice(i, 1); effects.splice(to, 0, effect);
+      }
+      options.effects = effects;
+      break;
+    }
     default:
-      throw new EditError(`Unknown operation: ${op}. Use split, delete, delete_range, remove_ranges, speed_ranges, move_block, punch_in, speed_ramp, add_overlay, update_overlay, remove_overlay, move, swap, trim, trim_to, slip, insert, set, replace, beat_sync, set_options, add_marker, remove_marker, add_text, update_text or remove_text.`, 'UNKNOWN_OPERATION');
+      throw new EditError(`Unknown operation: ${op}. Use split, delete, delete_range, remove_ranges, speed_ranges, move_block, punch_in, speed_ramp, add_overlay, update_overlay, remove_overlay, move, swap, trim, trim_to, slip, insert, set, replace, beat_sync, set_options, add_marker, remove_marker, add_text, update_text, remove_text, add_effect, update_effect or remove_effect.`, 'UNKNOWN_OPERATION');
   }
   checkClips(clips, sources);
   return { clips, options };
@@ -696,6 +768,17 @@ export function framingMap(srcAspect, outAspect, { cover = false, zoom = 1, focu
   const x0 = cover ? (sw - A) * focusX : (sw - A) / 2, y0 = cover ? (sh - 1) * focusY : (sh - 1) / 2;
   return { kx: sw / A, bx: -x0 / A, ky: sh, by: -y0 };
 }
+
+/** Volume points of a shot: [[SOURCE second, volume 0–2]…] in order of time, on top of its own volume; null for none. */
+export function normalizeVolume(value) {
+  if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) return null;
+  if (!Array.isArray(value) || value.length > 40) throw new EditError('volume: at most 40 points [source second, volume 0–2].');
+  const points = value.map(p => { if (!Array.isArray(p) || p.length !== 2) throw new EditError('volume: a point is [source second, volume 0–2].'); return [round(num(p[0], 'volume second', 0, LIMITS.sourceSeconds)), round(num(p[1], 'volume', 0, 2))]; }).sort((a, b) => a[0] - b[0]);
+  if (points.some((p, i) => i && p[0] - points[i - 1][0] < 0.01)) throw new EditError('volume: two points are at the same moment.');
+  return points;
+}
+/** Volume of a shot at a source second: its own volume times the points, straight lines in between. */
+export function volumeAt(clip, second) { return (clip.gain ?? 1) * (clip.volume?.length ? interpolateKeys(clip.volume, second)[1] : 1); }
 
 /** Camera points of a shot: [[SOURCE second, zoom 1–2, focusX 0–1, focusY 0–1]…], in order of time. */
 export function normalizeCamera(value) {
@@ -788,6 +871,7 @@ export function applyOperations(state, operations, context = {}) {
     const locked = new Set(state.clips.filter(c => c.locked && !released.has(c.id)).map(c => c.id));
     next.clips = next.clips.map(c => (locked.has(c.id) && !c.locked ? { ...c, locked: true } : c));
   }
+  if (next.options.effects?.length) next.options.effects = carryEffects(next.options.effects, state.clips, next.clips);
   // Sections whose first shot was deleted move to the next surviving shot (in the original order); none left → dropped.
   if (next.options.sections?.length) {
     const alive = new Set(next.clips.map(c => c.id)), order = state.clips.map(c => c.id);

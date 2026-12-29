@@ -7,7 +7,7 @@ connects every app below that is on this computer — Claude Code (plugin), Code
 Cursor. Safe to run again; `node cli.mjs uninstall` removes the connections, never your projects. The sections below
 are for doing it by hand.
 
-One engine, the same 71 tools everywhere. Replace `C:\path\to\ai-edit-studio` with your folder.
+One engine, the same 72 tools everywhere. Replace `C:\path\to\ai-edit-studio` with your folder.
 
 ## Claude Code — plugin (recommended: tools + workflow skills + video-director agent)
 
@@ -22,6 +22,7 @@ You get the MCP server plus these skills (type `/` to see them):
 | --- | --- |
 | `/ai-edit-studio:viral-short` | raw clips → hook-first TikTok/Reels/Shorts with A/B hooks |
 | `/ai-edit-studio:long-to-shorts` | podcast, stream or interview → a batch of ready clips |
+| `/ai-edit-studio:color-and-effects` | grades, looks, masks, effects on the beat, moving layers |
 | `/ai-edit-studio:talking-head` | edit by transcript, voice repair, captions, zooms, B-roll, chapters |
 | `/ai-edit-studio:game-trailer` | gameplay captures → trailer + vertical + WhatsApp |
 | `/ai-edit-studio:quality-gate` | the checklist before anything is called done |
@@ -62,7 +63,7 @@ node cli.mjs codex-setup --data-root D:\AI-Edit-Studio    # Windows: choose the 
 ```
 
 It adds one marked `[mcp_servers.ai-edit-studio]` block to `~/.codex/config.toml` (backup next to it; tool timeout
-300 s for `studio_wait`), installs the six skills as `~/.agents/skills/ai-edit-studio-*` and records the engine and data folder in the
+300 s for `studio_wait`), installs the seven skills as `~/.agents/skills/ai-edit-studio-*` and records the engine and data folder in the
 settings file. `--dry-run` shows the plan, `--uninstall` removes the block and the skills. Run it again
 after moving the engine folder or changing Node. Restart Codex; `/mcp` lists the server.
 
@@ -84,7 +85,7 @@ Codex also reads this repo's `AGENTS.md` when you work inside the engine folder.
 ## OpenAI API — Responses API and Agents SDK
 
 - **Node, no dependencies:** `OPENAI_API_KEY=… node examples/openai/openai-agent.mjs --skill viral-short "Make a TikTok
-  from D:\clips\a.mp4 and b.mp4, promise: I built a game in 7 days"`. The model gets all 71 tools; calls run in the
+  from D:\clips\a.mp4 and b.mp4, promise: I built a game in 7 days"`. The model gets all 72 tools; calls run in the
   local engine; storyboards and frames go to the model as images so it can see the edit.
 - **Agents SDK (Python):** `pip install openai-agents`, then `python examples/openai/agents_sdk.py --skill long-to-shorts
   "…"` — the same MCP server over stdio.

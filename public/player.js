@@ -1,7 +1,8 @@
 // Program/source playback for the browser monitor. Plays ORIGINAL sources clip by
 // clip with two alternating <video> elements so cuts land close to the frame.
 // Look, captions and titles are CSS approximations; the FFmpeg render is leading.
-import { layout, insetBox, cameraAt } from './edit-ops.js';
+import { layout, insetBox, cameraAt, layerAt, volumeAt } from './edit-ops.js';
+import { FxCanvas, stepsAt } from './fx.js';
 import { keyPixels } from './chroma.js';
 import { mapCaptions } from './captions.js';
 import { t } from './i18n.js';
@@ -12,6 +13,7 @@ const LOOKS = {
   vivid: { contrast: 1.04, saturate: 1.14, brightness: 0, gray: 0, warm: 0.3 },
   noir: { contrast: 1.1, saturate: 0, brightness: -0.008, gray: 1, warm: 0 },
 };
+const CSS_BLEND = { screen: 'screen', addition: 'plus-lighter', lighten: 'lighten', multiply: 'multiply', darken: 'darken', overlay: 'overlay', softlight: 'soft-light', difference: 'difference' };
 export function cssLook(options = {}, clip = {}) {
   const look = LOOKS[options.look] ?? LOOKS.neutral, s = Number(options.lookStrength ?? 0.7);
   const contrast = (1 + (look.contrast - 1) * s) * Number(clip.contrast ?? 1), saturate = (1 + (look.saturate - 1) * s) * Number(clip.saturation ?? 1);
@@ -32,7 +34,9 @@ export class Player {
     this.bg = stage.querySelector('#stage-bg');
     this.img = stage.querySelector('#stage-img');
     this.still = null; // { row, startedAt, base } while a still image is on screen
-    videos.forEach(v => v.addEventListener('seeked', () => { const shot = this.mode === 'program' ? this.rows[this.current] : null; if (shot?.camera?.length && v === this.video) this.moveCamera(v, shot, v.currentTime); this.drawBg(); this.insets(); }));
+    videos.forEach(v => v.addEventListener('seeked', () => { const shot = this.mode === 'program' ? this.rows[this.current] : null; if (shot?.camera?.length && v === this.video) this.moveCamera(v, shot, v.currentTime); this.drawBg(); this.insets(); this.effects(this.time); }));
+    stage.querySelector('#stage-layer')?.addEventListener('seeked', () => this.effects(this.time));
+    this.img?.addEventListener('load', () => this.effects(this.time));
     videos.forEach(v => { v.muted = false; v.addEventListener('error', () => this.onState?.({ error: t('The browser cannot play this source format. A rendered preview (MP4) does work.') })); });
   }
   get video() { return this.videos[this.active]; }
@@ -41,7 +45,7 @@ export class Player {
 
   setSequence(clips, options, sources) {
     const oldRows = this.rows;
-    this.rows = layout(clips); this.options = options ?? {}; this.sources = sources ?? [];
+    this.rows = layout(clips); this.clips = clips; this.options = options ?? {}; this.sources = sources ?? [];
     const was = oldRows[this.current], now = this.rows[this.current];
     const same = was && now && was.id === now.id && was.sourceIndex === now.sourceIndex && was.start === now.start && was.end === now.end && (was.speed ?? 1) === (now.speed ?? 1);
     // Same clip, same footage: keep playing and just refresh look, volume and framing.
@@ -148,7 +152,8 @@ export class Player {
   }
 
   volumeFor(row) {
-    const gain = (row?.gain ?? 1) * Number(this.options.gameGain ?? 1);
+    const own = row ? volumeAt(row, row.start + (this.time - row.timelineStart) * (row.speed || 1)) : 1;
+    const gain = own * Number(this.options.gameGain ?? 1);
     return Math.max(0, Math.min(1, gain));
   }
 
@@ -297,6 +302,7 @@ export class Player {
         this.showClip(this.current + 1, next.start + (next.overlapIn / 2) * (next.speed || 1));
         if (!this.still) this.video.play().catch(() => {});
       } else this.time = Math.min(t, row.timelineEnd);
+      const now = this.rows[this.current]; if (now?.volume?.length && !this.still) { const v = this.volumeFor(now); this.video.volume = v; this.video.muted = v === 0; }
       this.syncAudio(false);
       this.overlay(this.time);
       if ((this.frameCount = (this.frameCount ?? 0) + 1) % 3 === 0) this.drawBg();
@@ -328,13 +334,64 @@ export class Player {
     const url = new URL(this.mediaUrl('source', o.sourceIndex), location.href).href;
     if (el.src !== url) el.src = url;
     el.className = `stage-layer ${o.mode} ${o.position}${o.key ? ' keyed-source' : ''}`;
-    this.keyLayer(o, el);
+    this.keyLayer(o, el); this.placeLayer(el, o, t); if (this.keyEl && o.key) this.placeLayer(this.keyEl, o, t);
     el.style.setProperty('--layer-size', `${Math.round((o.size ?? 0.32) * 100)}%`);
     el.style.filter = this.liveLook ? cssLook(this.options, {}) : 'none';
     el.hidden = false;
     const want = o.start + (t - o.at);
     if (el.readyState >= 1 && Math.abs(el.currentTime - want) > (this.playing ? 0.3 : 0.04)) { try { el.currentTime = want; } catch { /* not seekable yet */ } }
     if (this.playing && el.paused) el.play().catch(() => {}); else if (!this.playing && !el.paused) el.pause();
+  }
+
+  /** Strength, mixing and free place of a layer, as in the render. */
+  placeLayer(el, o, t) {
+    const l = layerAt(o, t - o.at), free = o.mode === 'pip' && l.x !== null, wide = this.stage.clientHeight > this.stage.clientWidth ? 1.6 : 1;
+    Object.assign(el.style, { opacity: el === this.layerEl && o.key ? '' : String(l.opacity), mixBlendMode: CSS_BLEND[o.blend] ?? '',
+      left: free ? `${l.x * 100}%` : '', top: free ? `${l.y * 100}%` : '', right: free ? 'auto' : '', bottom: free ? 'auto' : '', width: free ? `${Math.min(2, l.size * wide) * 100}%` : '',
+      transform: free ? `translate(-50%, -50%)${o.rotate ? ` rotate(${o.rotate}deg)` : ''}` : o.rotate ? `rotate(${o.rotate}deg)` : '' });
+  }
+
+  /** Effect layers and the pro colour of the shot: the picture of the monitor drawn again on a canvas, with them on it. */
+  effects(t) {
+    const canvas = this.fxEl ??= this.stage.querySelector('#stage-fx'); if (!canvas) return;
+    const row = this.mode === 'program' && this.liveLook ? this.rows[this.current] : null, W = this.stage.clientWidth, H = this.stage.clientHeight;
+    const media = this.still ? this.img : this.video, mw = media?.videoWidth || media?.naturalWidth, mh = media?.videoHeight || media?.naturalHeight;
+    const wanted = row && W && (row.grade || (this.options.effects?.length && !this.bypass));
+    if (!wanted) { if (!canvas.hidden) canvas.hidden = true; return; }
+    if (!mw || (!this.still && media.readyState < 2)) return; // keep the last picture while the next frame loads
+    const second = this.still ? row.start + (t - row.timelineStart) * (row.speed || 1) : media.currentTime;
+    const steps = this.bypass ? [] : stepsAt({ effects: this.options.effects, clips: this.clips, tracks: this.options.tracks, row, second, t, aspect: W / H, srcAspect: mw / mh });
+    if (!steps.length && (!row.grade || this.bypass)) { if (!canvas.hidden) canvas.hidden = true; return; }
+    const fx = this.fxView ??= new FxCanvas(canvas); if (!fx.ok) { canvas.hidden = true; return; }
+    const k = Math.min(1.5, window.devicePixelRatio || 1, 1280 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), c = this.compEl ??= document.createElement('canvas');
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    try {
+      if (this.bg && !this.bg.hidden) { g.filter = `blur(${Math.round(w / 60)}px) brightness(.72)`; g.drawImage(this.bg, -w * 0.04, -h * 0.04, w * 1.08, h * 1.08); }
+      // The crop, zoom and pan of this very moment, read from the styles the monitor uses (they may be in transition).
+      const css = getComputedStyle(media), at = css.objectPosition.split(' ').map(v => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5)), [ox, oy] = css.transformOrigin.split(' ').map(parseFloat), m = new DOMMatrix(css.transform === 'none' ? '' : css.transform);
+      const s = css.objectFit === 'cover' ? Math.max(W / mw, H / mh) : Math.min(W / mw, H / mh), dw = mw * s, dh = mh * s;
+      g.filter = css.filter && css.filter !== 'none' ? css.filter : 'none';
+      g.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]).translate(ox, oy).multiply(m).translate(-ox, -oy));
+      g.drawImage(media, (W - dw) * at[0], (H - dh) * (at[1] ?? 0.5), dw, dh);
+      g.setTransform(k, 0, 0, k, 0, 0); g.filter = 'none';
+      const layer = this.layerEl && !this.layerEl.hidden ? (this.keyEl && !this.keyEl.hidden ? this.keyEl : this.layerEl) : null;
+      const gradeStep = row.grade && !this.bypass ? [{ effect: { type: 'grade', settings: row.grade }, amount: 1, phase: 0 }] : [];
+      if (layer && gradeStep.length) { fx.draw(c, gradeStep); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(canvas, 0, 0); g.setTransform(k, 0, 0, k, 0, 0); gradeStep.length = 0; }
+      if (layer) this.drawLayer(g, layer, W, H);
+      fx.draw(c, [...gradeStep, ...steps]);
+    } catch { return; /* frame not ready */ }
+    canvas.style.opacity = this.video.style.opacity || '1'; canvas.hidden = false;
+  }
+  drawLayer(g, el, W, H) {
+    const lw = el.videoWidth || el.width, lh = el.videoHeight || el.height; if (!lw) return;
+    const css = getComputedStyle(el), w = el.offsetWidth, h = el.offsetHeight, m = new DOMMatrix(css.transform === 'none' ? '' : css.transform), s = Math.max(w / lw, h / lh), blend = css.mixBlendMode;
+    g.save(); g.globalAlpha = Number(css.opacity); g.globalCompositeOperation = blend === 'normal' ? 'source-over' : blend === 'plus-lighter' ? 'lighter' : blend;
+    g.translate(el.offsetLeft + w / 2, el.offsetTop + h / 2); g.transform(m.a, m.b, m.c, m.d, m.e, m.f); g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.clip();
+    g.filter = css.filter && css.filter !== 'none' ? css.filter : 'none'; g.drawImage(el, -lw * s / 2, -lh * s / 2, lw * s, lh * s); g.filter = 'none';
+    if (parseFloat(css.borderTopWidth) > 0) { g.strokeStyle = '#ffffffdd'; g.lineWidth = 4; g.strokeRect(-w / 2, -h / 2, w, h); }
+    g.restore();
   }
 
   /**
@@ -456,5 +513,6 @@ export class Player {
       if (fo > 0 && t > total - fo) alpha = Math.min(alpha, Math.max(0, (total - t) / fo));
     }
     for (const v of this.videos) v.style.opacity = String(alpha);
+    this.effects(t);
   }
 }

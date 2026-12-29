@@ -14,6 +14,8 @@ import { initDirector09, render09, onTab09 } from './director09.js';
 import { initMusic, renderMusic, onTabMusic } from './music.js';
 import { initControl, renderControl, renderCamera, renderShotControls, renderJob, renderTrackBoxes, resetControl, onTabControl, toggleLock } from './control.js';
 import { initCraft, onTabCraft } from './craft.js';
+import { initEffects, renderEffects, onTabEffects, resetEffects, openEffect, followEffects, hideExact } from './effects-panel.js';
+import { EFFECTS, resolveEffects } from './effects.js';
 import { initWatch, renderWatch, onTabWatch, resetWatch } from './watch.js';
 
 const $ = id => document.getElementById(id);
@@ -72,12 +74,13 @@ const timeline = new Timeline($('timeline'), {
   live: clips => { state.liveClips = clips; renderTimeline(); player.setSequence(clips ?? state.clips, state.options, sources()); },
   peek: (sourceIndex, time) => peekSource(sourceIndex, time),
   focusText: i => { switchTab('right', 'text'); $$('#text-list .text-row')[i]?.querySelector('input[data-f=text]')?.focus(); },
+  openEffect: id => openEffect(id),
   zoomed: pps => { $('zoom').value = Math.round(pps); },
 });
 
 function onPlayerTime(t) {
   if (state.mode === 'program') {
-    state.playhead = t; renderTrackBoxes(t); renderCamera(); timeline.renderPlayhead(t); if (player.playing) timeline.follow(t);
+    state.playhead = t; hideExact(); renderTrackBoxes(t); renderCamera(); followEffects(t); timeline.renderPlayhead(t); if (player.playing) timeline.follow(t);
     $('timecode').textContent = formatTime(t, 2);
   } else {
     $('timecode').textContent = formatTime(t, 2); renderSourceScrub();
@@ -185,7 +188,7 @@ async function openProject(id, { silent = false } = {}) {
   try {
     const { project } = await api(`/api/studio/projects/${id}`);
     player.pause();
-    acceptProject(project); state.dirty = false; state.selection.clear(); state.range = { in: null, out: null }; resetDirector(); reset07(); reset08(); resetWatch(); resetControl();
+    acceptProject(project); state.dirty = false; state.selection.clear(); state.range = { in: null, out: null }; resetDirector(); reset07(); reset08(); resetWatch(); resetControl(); resetEffects();
     state.playhead = 0; state.srcIn = state.srcOut = null; state.beatInfo = null;
     history.reset(snapshot());
     window.history.replaceState(null, '', `#${id}`);
@@ -278,6 +281,7 @@ function renderTimeline() {
   const issues = new Set((state.review?.issues ?? []).filter(i => i.severity !== 'tip' && Number.isInteger(i.clip)).map(i => i.clip));
   timeline.render({
     clips, sources: sources(), playhead: state.playhead, selection: state.selection, beats: currentBeats(),
+    effects: resolveEffects(state.options.effects ?? [], clips).map(e => ({ id: e.id, at: e.at, end: e.end, name: t(EFFECTS[e.type].name) })),
     markers: state.options.markers ?? [], cues: mapCaptions(state.options.captions ?? [], clips, Number(state.options.captionOffset) || 0),
     texts: state.options.texts ?? [], curves: state.curves, music: state.options.music ? { name: state.options.music.split(/[\\/]/).pop(), bpm: state.beatInfo?.bpm ?? state.project.music?.bpm, downbeatIndex: 0 } : null,
     range: state.range, issues, flash: state.flash, stripUrl: i => media('filmstrip', i),
@@ -299,7 +303,7 @@ function updateChrome() {
   $('beat-sync').disabled = locked || !currentBeats().length || state.clips.length < 2;
   $('detect-beats').disabled = locked || !state.options.music;
   $('style-apply').disabled = locked; $('style-save').disabled = locked || !p;
-  renderDirector(); render07(); render08(); render09(); renderMusic(); renderWatch(); renderControl();
+  renderDirector(); render07(); render08(); render09(); renderMusic(); renderWatch(); renderControl(); renderEffects();
 }
 function status(text) { $('status-message').textContent = text; }
 function statusView() {
@@ -831,7 +835,7 @@ function switchTab(side, tab) {
   onTabCraft(tab);
   if (tab === 'history' || tab === 'agent') loadHistory();
   if (tab === 'agent') { $('agent-config').textContent = agentConfig($$('#agent-client .active')[0]?.dataset.client); }
-  onTab(tab); onTab07(tab); onTab08(tab); onTab09(tab); onTabMusic(tab); onTabWatch(tab); onTabControl(tab);
+  onTab(tab); onTab07(tab); onTab08(tab); onTab09(tab); onTabMusic(tab); onTabWatch(tab); onTabControl(tab); onTabEffects(tab);
 }
 for (const side of ['left', 'right']) $$(`.${side} .tabs button`).forEach(b => b.onclick = () => switchTab(side, b.dataset.tab));
 
@@ -1092,6 +1096,7 @@ initDirector07({ state, api, endpoint, toast, status, save, acceptProject, rende
 initDirector09({ state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, history, snapshot, fillOptions, updateChrome, conflict, busy, edit, setOption, upload,
   pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
 initCraft({ player, api, toast });
+initEffects({ state, player, api, endpoint, toast, status, save, busy, edit, switchTab, seek: t => seek(t), beats: () => currentBeats() });
 initControl({ rowOf: id => layout(state.clips).find(r => r.id === id), seek: t => seek(t), state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, conflict, busy, edit, refreshList, fillOptions, loadHistory: () => loadHistory(), openProject: id => openProject(id), pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
 initWatch({ state, api, endpoint, toast, status, save, acceptProject, renderAll, statusView, seek, conflict, busy, edit, pollSoon: () => { if (!poll.running) { clearTimeout(poll.timer); poll(); } } });
 initMusic({ state, api, endpoint, toast, save, acceptProject, renderAll, statusView, history, snapshot, fillOptions, updateChrome, conflict, busy });

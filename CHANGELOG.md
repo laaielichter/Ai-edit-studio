@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 — colour and effects (72 tools)
+
+- **Effect layers** (Effects tab, `studio_effects`, edit steps `add_effect`, `update_effect`, `remove_effect`). 21 effects on a shot,
+  a stretch or the whole edit, as many as 60 layers. A layer on a shot stays with it through cuts, moves and speed changes.
+  Strength is fixed or moves from key to key, with fades. A layer costs render time only where it does something.
+- **17 looks and hits**: teal and orange, day for night, golden hour, soft skin, one colour, miniature and more. Zooms, flashes,
+  glitches and shakes land on beats, cuts, markers or your own moments.
+- **Masks**: ellipse, rectangle, gradient, a shape you draw, one colour, bright or dark parts, a tracked subject, or the reverse.
+  They stay on the same part of the picture in 9:16, 1:1 and 4:5.
+- **Pro colour** per shot or on a layer: exposure in stops, highlights, shadows, whites, blacks, curves, eight colour families and
+  wheels for shadows, midtones and highlights. Save it as a .cube LUT for another editor.
+- **Free layers**: place, turn and fade a picture-in-picture layer, move it with keys, and mix layers with nine blend modes.
+- **Volume points** inside a shot.
+- **A frame of the edit at any second, without a render**: `studio_frame {at}`, or "Exact picture" in the editor. It has the grade,
+  effects, layers, texts and captions.
+- **Agents see before they save**: `studio_effects {dryRun:true, image:true}` returns the picture. `studio_guide {topic:"effects"}` is
+  the reference, story documents take `effects` in beats, and there is a new skill, `color-and-effects`.
+- Fixed: the live monitor showed a picture-in-picture layer with the wrong height and always at the left.
 
 - **Measured on a real graphics card.** On a Windows PC with an RTX 5080, final renders were 2.5 times (1080p60) and 3 times
   (4K60) as fast as with the software encoder; previews were not faster. 0 of 6197 frames wrong. All numbers and the limits:

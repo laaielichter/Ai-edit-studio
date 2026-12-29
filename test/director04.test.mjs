@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { applyOperations, applyOperation, layout, totalDuration, diffEdits, beatSync, clipAt, unusedRanges, coreClips } from '../public/edit-ops.js';
 import { reviewEdit, hookScore, highlights, describeTimeline } from '../public/insights.js';
 import { analyzeBeats, timelineBeats } from '../src/beats.mjs';
-import { agentTools, validateArguments, callAgentTool } from '../src/agent-tools.mjs';
+import { fullInputSchema, agentTools, validateArguments, callAgentTool } from '../src/agent-tools.mjs';
 import { normalizeOptions, validateClips } from '../src/editing.mjs';
 import { captionDrawStyle, buildFilter } from '../src/render.mjs';
 import { normalizeFinish } from '../src/finishing.mjs';
@@ -131,7 +131,8 @@ test('highlights rank energetic windows, skip black and exclude used footage', (
 
 // ---------------------------------------------------------------- agent tools + render
 test('agent edit schema accepts ids/indices and rejects unknown fields', () => {
-  const edit = agentTools.find(t => t.name === 'studio_edit');
+  // The schema every call is checked with; the published list leaves out what agents do not need.
+  const edit = { inputSchema: fullInputSchema('studio_edit') };
   const ok = { projectId: '00000000-0000-0000-0000-000000000001', revision: 2, operations: [{ op: 'split', at: 3 }, { op: 'delete', clips: ['abc12', 0] }, { op: 'set', clip: 'all', gain: 0.5 }, { op: 'replace', clips: [{ sourceIndex: 0, start: 0, end: 2 }] }] };
   validateArguments(ok, edit.inputSchema);
   assert.throws(() => validateArguments({ ...ok, operations: [{ op: 'split', at: 3, evil: 1 }] }, edit.inputSchema), /unknown field/);

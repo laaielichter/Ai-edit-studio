@@ -2,7 +2,7 @@
 // freeze frames), layers (B-roll / picture-in-picture), voice & loudness, render QC, queue and recipes.
 import { trackRegion, insetFromRegion } from './control.js';
 import { t } from './i18n.js';
-import { formatTime, OVERLAY_MODES, OVERLAY_POSITIONS, SPLIT_SIDES, totalDuration } from './edit-ops.js';
+import { BLEND_MODES, formatTime, layerAt, OVERLAY_MODES, OVERLAY_POSITIONS, SPLIT_SIDES, totalDuration } from './edit-ops.js';
 
 const $ = id => document.getElementById(id);
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
@@ -71,6 +71,28 @@ function addLayer() {
     state.srcIn = state.srcOut = null; ctx.switchTab('right', 'shot');
   }
 }
+let openLayer = null;
+/** Strength, mixing, free place, turn and keys of a layer: the same fields as in update_overlay. */
+function layerLook(o, index) {
+  const box = el('details', 'brand-box layer-more'), at = Math.round((ctx.state.playhead - o.at) * 1000) / 1000, now = layerAt(o, Math.max(0, at)), inside = at >= 0 && at <= o.end - o.start, busy = ctx.busy();
+  box.open = openLayer === `${o.sourceIndex}:${o.at}`; box.ontoggle = () => { if (box.open) openLayer = `${o.sourceIndex}:${o.at}`; else if (openLayer === `${o.sourceIndex}:${o.at}`) openLayer = null; };
+  box.append(el('summary', '', t('Strength, mixing and movement')));
+  const send = patch => ctx.edit([{ op: 'update_overlay', index, ...patch }], t('Layer'));
+  // With keys a change is a key at the playhead; without, it is the setting of the whole layer.
+  const place = { x: now.x ?? (/left/.test(o.position) ? 0.2 : /right/.test(o.position) ? 0.8 : 0.5), y: now.y ?? (/top/.test(o.position) ? 0.2 : /bottom/.test(o.position) ? 0.8 : 0.5), size: now.size, opacity: now.opacity };
+  const keyed = patch => { const n = { ...place, ...patch }; return [...(o.keys ?? []).filter(k => Math.abs(k[0] - at) > 0.04), [Math.max(0, at), n.x, n.y, n.size, n.opacity]].sort((a, b) => a[0] - b[0]); };
+  const change = patch => (o.keys ? (inside ? send({ keys: keyed(patch) }) : ctx.toast(t('Put the playhead on this layer first.'))) : send(patch));
+  const range = (name, value, min, max, step, field, percent = true) => { const l = el('label', 'range-label', t(name)), out = el('output', '', percent ? `${Math.round(value * 100)}%` : `${Math.round(value)}°`), i = el('input'); Object.assign(i, { type: 'range', min, max, step, value, disabled: busy }); i.oninput = () => { out.textContent = percent ? `${Math.round(i.value * 100)}%` : `${i.value}°`; }; i.onchange = () => (field === 'rotate' ? send({ rotate: Number(i.value) }) : change(field === 'x' || field === 'y' ? { x: place.x, y: place.y, [field]: Number(i.value) } : { [field]: Number(i.value) })); l.append(' ', out, i); return l; };
+  box.append(range('Strength', now.opacity, 0, 1, 0.01, 'opacity'));
+  if (o.mode !== 'split') { const l = el('label', '', t('Mix with the picture')), s = el('select'); s.append(...Object.entries(BLEND_MODES).map(([k, v]) => option(k, t(v)))); s.value = o.blend ?? 'normal'; s.disabled = busy; s.onchange = () => send({ blend: s.value }); l.append(s); box.append(l); }
+  if (o.mode === 'pip') {
+    box.append(range('Left – right', place.x, -0.2, 1.2, 0.01, 'x'), range('Up – down', place.y, -0.2, 1.2, 0.01, 'y'), range('Size', now.size, 0.05, 1, 0.01, 'size'), range('Turn', o.rotate ?? 0, -180, 180, 1, 'rotate', false));
+    const acts = el('div', 'row-actions'), add = el('button', 'secondary', t('◆ Key at playhead')); add.type = 'button'; add.disabled = !inside || busy; add.onclick = () => send({ keys: keyed({}) }); acts.append(add);
+    if (o.keys) { acts.append(...o.keys.map((k, i) => { const b = el('button', 'ghost', formatTime(o.at + k[0], 1)); b.type = 'button'; b.title = t('Go to this key; double-click removes it'); b.onclick = () => ctx.seek(o.at + k[0]); b.ondblclick = () => { const keys = o.keys.filter((_, j) => j !== i); send(keys.length ? { keys } : { keys: null, x: k[1], y: k[2], size: k[3] }); }; return b; })); }
+    box.append(acts);
+  }
+  return box;
+}
 function renderLayers() {
   const root = $('overlay-list'); if (!root) return;
   const rows = ctx.state.options.overlays ?? [];
@@ -98,7 +120,7 @@ function renderLayers() {
     size.onchange = () => ctx.edit([{ op: 'update_overlay', index, size: Number(size.value) }], t('Layer'));
     sound.onchange = () => ctx.edit([{ op: 'update_overlay', index, gain: Number(sound.value) }], t('Layer'));
     remove.onclick = () => ctx.edit([{ op: 'remove_overlay', index }], t('Layer removed'));
-    controls.append(mode, pos, size, remove); const more = el('div', 'two'); more.append(sound, key); box.append(head, controls, more);
+    controls.append(mode, pos, size, remove); const more = el('div', 'two'); more.append(sound, key); box.append(head, controls, more, layerLook(o, index));
     return box;
   }));
 }

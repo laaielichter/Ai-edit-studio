@@ -9,7 +9,7 @@
 <body>
 <a class="skip" href="#app">Skip to the editor</a>
 <header class="topbar">
-  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.18</small></a>
+  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.19</small></a>
   <div class="project-bar" id="project-bar" hidden>
     <span id="project-title" class="project-title"></span>
     <span id="revision" class="chip" title="Saved revision"></span>
@@ -44,7 +44,7 @@
         <button id="welcome-agent" class="ghost big">Connect your agent</button><a class="ghost big" href="launch.html">Product page ↗</a></div>
       <ul class="proof">
         <li><b>100% local</b> No upload, no account, originals stay untouched</li>
-        <li><b>Agent-native</b> 71 tools via MCP, HTTP/OpenAPI and CLI · atomic edits, storyboard & review</li>
+        <li><b>Agent-native</b> 72 tools via MCP, HTTP/OpenAPI and CLI · atomic edits, storyboard & review</li>
         <li><b>Edit once</b> 16:9, 9:16, 1:1, 4:5 and WhatsApp from one timeline · up to 20 minutes</li>
       </ul>
     </div>
@@ -95,6 +95,9 @@
           <img id="stage-img" class="stage-img" alt="" hidden>
           <video id="stage-layer" class="stage-layer" muted playsinline preload="auto" hidden></video>
           <canvas id="stage-key" class="stage-layer" hidden></canvas>
+          <canvas id="stage-fx" class="stage-fx" hidden></canvas>
+          <div id="stage-mask" class="stage-mask" aria-hidden="true"></div>
+          <img id="fx-shot" class="fx-shot" alt="" hidden>
           <div id="stage-insets" class="stage-insets" aria-hidden="true"></div>
           <div id="stage-regions" class="stage-regions" aria-hidden="true"></div>
           <div id="stage-tracks" class="stage-tracks" aria-hidden="true"></div>
@@ -130,6 +133,7 @@
     <aside class="right panel" aria-label="Inspector">
       <nav class="tabs scroll" role="tablist">
         <button role="tab" data-tab="shot" class="active">Shot</button>
+        <button role="tab" data-tab="effects">Effects <span id="fx-count" class="score-badge"></span></button>
         <button role="tab" data-tab="check">Check <span id="score-badge" class="score-badge" hidden></span></button>
         <button role="tab" data-tab="style">Style</button>
         <button role="tab" data-tab="audio">Audio</button>
@@ -140,6 +144,18 @@
         <button role="tab" data-tab="agent">Agent</button>
         <button role="tab" data-tab="history">History</button>
       </nav>
+
+      <div class="tab-body" data-panel="effects" hidden>
+        <div class="form">
+          <div class="two"><label>Put it on<select id="fx-scope"><option value="shot">This shot</option><option value="here">From the playhead, 3 s</option><option value="all">The whole edit</option></select></label>
+            <label>Hits land on<select id="fx-on"><option value="beats">The beats of the music</option><option value="cuts">Every cut</option><option value="markers">Markers</option><option value="playhead">The playhead</option></select></label></div>
+          <div id="fx-presets" class="fx-presets"></div>
+          <label>One effect<select id="fx-type"><option value="">+ Add an effect…</option></select></label>
+          <div class="row-actions"><button id="fx-bypass" class="ghost" type="button" title="Hold to see the picture without effects">Hold: without</button><button id="fx-exact" class="ghost" type="button" title="Lets the engine make this frame exactly as the render will">Exact picture</button></div>
+          <div id="fx-list" class="overlay-list"></div>
+          <p class="help">Effects lie on top of each other: the first one is closest to the picture. An effect on a shot moves along when you cut or move the shot. Your agent uses the same layers.</p>
+        </div>
+      </div>
 
       <div class="tab-body" data-panel="shot">
         <div id="shot-empty" class="empty-state"><p>Select a shot on the timeline.</p><p class="help">Tip: <kbd>S</kbd> cuts at the playhead, <kbd>Q</kbd>/<kbd>W</kbd> trim the start/end to the playhead, <kbd>Delete</kbd> removes and closes the gap.</p>
@@ -183,6 +199,7 @@
             <p class="help">Negative: this shot's sound starts early under the previous picture (J-cut). Positive: the previous sound carries on (L-cut).</p>
             <div class="row-actions"><button type="button" id="shot-punch" class="ghost" title="Split on the beat (or every 2 s) and alternate a tighter crop">Punch-in zooms</button><button type="button" id="shot-ramp" class="ghost" title="Stepped slow-down over the shot">Speed ramp ↘</button><button type="button" id="shot-freeze" class="ghost">Freeze frame</button></div>
           </fieldset>
+          <fieldset class="framing"><legend>Volume points <small>louder and softer inside the shot</small></legend><div id="volume-points" class="overlay-list"></div></fieldset>
           <fieldset class="framing"><legend>Stabilise &amp; talking head</legend>
             <label class="range-label">Stabilise <small>shaky footage</small> <output id="shot-stabilize-out">off</output><input id="shot-stabilize" type="range" min="0" max="1" step="0.1" value="0"></label>
             <div class="row-actions"><button type="button" id="tz-punch" class="ghost" title="Zoom changes on sentence starts, ! and ? (needs a transcript) or loud moments">Zooms on emphasis</button><button type="button" id="tz-push" class="ghost" title="A slow push-in or pull-out per shot">Slow push-ins</button><button type="button" id="tz-broll" class="ghost" title="Cutaways from sources not in the edit, where their name is said, else over calm stretches">Auto B-roll</button></div>
@@ -196,6 +213,7 @@
             <label class="range-label">Sharpen <output id="shot-sharpen-out">0</output><input id="shot-sharpen" type="range" min="0" max="1" step="0.05" value="0"></label>
             <label class="toggle"><input id="shot-denoise" type="checkbox"> Denoise <small>(render only; not live)</small></label>
             <div class="row-actions"><button type="button" id="shot-color-reset" class="ghost">Reset colour</button><button type="button" id="shot-color-copy" class="ghost">Copy to all shots</button></div>
+            <details class="brand-box"><summary>Pro colour <small>highlights, curves, one colour at a time</small></summary><div id="shot-grade"></div></details>
           </fieldset>
           <div class="row-actions"><button type="button" id="shot-split" class="ghost">Cut at playhead</button><button type="button" id="shot-delete" class="ghost danger">Delete</button></div>
           <p class="help">Shift-click selects several shots; speed, audio, colour and transitions then apply to all of them.</p>
@@ -458,11 +476,12 @@
         <button id="zoom-fit" class="tool" title="Fit (Shift+Z)">Fit</button>
       </div>
       <div class="timeline" id="timeline" tabindex="0" aria-label="Timeline: arrow keys move the playhead, S cuts">
-        <div class="track-heads"><div class="head ruler-head"></div><div class="head">◆</div><div class="head">V1</div><div class="head">A1</div><div class="head">♫</div><div class="head">T</div></div>
+        <div class="track-heads"><div class="head ruler-head"></div><div class="head">◆</div><div class="head fx-head-lane">fx</div><div class="head">V1</div><div class="head">A1</div><div class="head">♫</div><div class="head">T</div></div>
         <div class="tracks-scroll" id="tracks-scroll">
           <div class="tracks" id="tracks">
             <div class="ruler" id="ruler"></div>
             <div class="lane markers" id="lane-markers"></div>
+            <div class="lane effects" id="lane-effects"></div>
             <div class="lane video" id="lane-video"></div>
             <div class="lane audio" id="lane-audio"></div>
             <div class="lane music" id="lane-music"></div>

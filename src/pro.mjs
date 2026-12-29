@@ -383,7 +383,7 @@ export function estimateRender({ duration, formats, presets, history = [], previ
   // seconds of work per (megapixel·fps·second); 0.035 ≈ libx264 "slow" on a mid-range CPU
   const rate = samples.length ? samples.reduce((s, h) => s + h.renderSeconds / (mp(h) * h.duration), 0) / samples.length : 0.035;
   const density = (() => { const s = history.filter(h => h.bytes > 0 && h.duration > 0 && h.width && h.height && h.format !== 'preview'); return s.length ? s.reduce((a, h) => a + h.bytes / (mp(h) * h.duration), 0) / s.length : 18_000; })();
-  const heavy = 1 + (effects.stabilize ? 0.6 : 0) + (effects.captionsAnimated ? 0.08 : 0) + (effects.overlays ? 0.1 * Math.min(4, effects.overlays) : 0) + (effects.regions ? 0.05 * effects.regions : 0) + (effects.lut ? 0.05 : 0);
+  const heavy = 1 + (effects.stabilize ? 0.6 : 0) + (effects.captionsAnimated ? 0.08 : 0) + (effects.overlays ? 0.1 * Math.min(4, effects.overlays) : 0) + (effects.regions ? 0.05 * effects.regions : 0) + (effects.lut ? 0.05 : 0) + (effects.layers ? 0.04 * Math.min(10, effects.layers) : 0);
   const rows = formats.map(id => {
     if (id === 'stems') return { format: id, seconds: Math.round(duration * 0.25 + 4), bytes: Math.round(duration * 48000 * 6 * 4), note: 'WAV stems' };
     const p = preview ? { resolution: '1280x720', fps: 30 } : presets[id];

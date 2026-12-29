@@ -28,10 +28,10 @@ issue that somebody claimed.
 | 4 | Cinematic editing | 🟡 | Shot choice, rhythm, zooms. No composition or eyeline |
 | 5 | Several versions | ✅★ | Other order, pace or opening, only when they differ; one table of measurements; merge to take one over |
 | 6 | Continuity | ✅★ | Per cut of the render: colour jump, hop, turned movement. 🟡 no props, eyelines or clothes |
-| 7 | Subject tracking | ✅★ | `studio_track_subject`: area or crop follows. 🟡 no masks in shape, no correcting of single keyframes |
+| 7 | Subject tracking | ✅★ | `studio_track_subject`: area, crop or the mask of an effect follows. 🟡 no outline of a person, no correcting of single keyframes |
 | 8 | Reframing | ✅★ | Follows motion or the subject you point at; face cam, map or score on top (`insets`). a still HUD is found by itself |
 | 9 | B-roll | 🟡 | By file name and calm stretches. Not by picture |
-| 10 | Colour | ✅★ | Matching, LUTs, white balance, scopes with a skin line. 🟡 no secondary corrections or masks |
+| 10 | Colour | ✅★ | Matching, LUTs in and out, white balance, scopes with a skin line, curves, eight colour families, wheels, masks, layers. 🟡 no nodes, 8 bit, no HDR |
 | 11 | Sound repair | ✅★ | Noise, hum, clicks, clipping, levels, room echo |
 | 12 | Sound design | 🟡 | Local effects on cuts, titles and zooms. Not on what happens in the picture |
 | 13 | Game trailers | 🟡 | Recipe, template, story documents. No recognition of game events |
@@ -42,7 +42,7 @@ issue that somebody claimed.
 | 18 | Repair | ✅ | `studio_watch {action:"fix"}`, takes back what makes it worse |
 | 19 | Editing memory | ✅★ | Off by default; settings and pace per platform, visible and removable |
 | 20 | Versions | ✅★ | Revisions, diff, restore, copies, merge. 🟡 no visual diff in one step |
-| 21 | Timeline | 🟡★ | Frame exact, ripple, snapping, protection, stop and resume, camera points. No nesting, no keyframes for other settings |
+| 21 | Timeline | 🟡★ | Frame exact, ripple, snapping, protection, stop and resume, camera points, effect layers, keys for effects, layers and volume. No nesting |
 | 22 | Proxies | 🟡 | `studio_proxies`, on request. Not automatic, 8K not tested |
 | 23 | Hardware | 🟡★ | NVENC by itself; AMD, Intel and Apple on request; always a fallback. NVENC measured on an RTX 5080. No hardware decoding; AMD, Intel and Apple not timed |
 | 24 | Exchange | ✅★ | OTIO, FCPXML, XML and EDL in; OTIO, FCPXML, EDL, CSV, SRT and VTT out. Round trips tested; not opened in the real editors |
@@ -51,7 +51,7 @@ issue that somebody claimed.
 ## Agent tools
 
 A new tool costs every agent context, so a wish is first added to an existing tool. The complete list must stay under
-90,000 bytes (`test/pro.test.mjs`); 0.17 is at about 89,800, so **the next tool needs shorter descriptions elsewhere**.
+90,000 bytes (`test/pro.test.mjs`); 0.19 is at about 89,600, so **the next tool needs shorter descriptions elsewhere**.
 
 | Wish | Where it is |
 | --- | --- |
@@ -66,6 +66,8 @@ A new tool costs every agent context, so a wish is first added to an existing to
 | track_subject | ✅★ `studio_track_subject` |
 | detect_continuity_errors | ✅★ `studio_watch`, `studio_review` |
 | match_color | ✅ `studio_color_match` |
+| grade, effects, masks, keyframes | ✅★ `studio_effects`, `studio_edit {op:"set", grade}` |
+| see_an_edit_before_saving | ✅★ `studio_effects {dryRun, image}`, `studio_frame {at}` |
 | restore_audio | ✅ `studio_audio_repair` |
 | find_broll | 🟡 `studio_auto_broll {dryRun}` |
 | analyze_gameplay | 🟡 `studio_highlights` |

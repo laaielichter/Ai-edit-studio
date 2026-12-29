@@ -5,11 +5,20 @@ opslagpaden, `GAME_TRAILER_STUDIO_*`-instellingen en `Start-Game-Trailer-Studio.
 blijven ongewijzigd werken. CLI en agents accepteren ook een nog draaiende server
 met de oude naam. De GitHub-repository is niet hernoemd.
 
-## Director 0.18 — camerapunten
+## Director 0.19 — kleur en effecten
 
-De nieuwste versie: 71 tools voor agents (MCP, HTTP/OpenAPI, CLI) en dezelfde functies in de editor. Alles tussen 0.4.1
+De nieuwste versie: 72 tools voor agents (MCP, HTTP/OpenAPI, CLI) en dezelfde functies in de editor. Alles tussen 0.4.1
 en 0.12 (Director-modus, monteren via tekst, geanimeerde ondertitels, lange montages, muziek-engine, story-documenten)
 staat in de Engelse [README](../README.md) en de [changelog](../CHANGELOG.md).
+
+- **Effectlagen:** 21 effecten op een shot, een stuk of de hele montage, met sterkte die beweegt, en 17 looks. Klappen vallen op de
+  beats, de knippen of je markers.
+- **Alleen een deel van het beeld:** teken een masker op de monitor, laat het een onderwerp volgen of kies één kleur.
+- **Pro-kleur:** hooglichten, schaduwen, curven, acht kleurfamilies en kleurwielen per shot. Bewaar een kleur als .cube-LUT.
+- **Vrije lagen en volumepunten:** plaats, draai en beweeg een laag met mengmodi; teken het geluid van een shot harder en zachter.
+- **Eerst zien:** de monitor toont alles live, en ‘Exact beeld’ maakt het beeld precies zoals de render.
+
+## Director 0.18 — camerapunten
 
 - **Vrij bewegen en zoomen binnen een shot:** zet punten voor zoom en plek, en de camera glijdt ertussen. Ze blijven kloppen
   na inkorten, splitsen of een andere snelheid, en verborgen gebieden blijven bedekt.

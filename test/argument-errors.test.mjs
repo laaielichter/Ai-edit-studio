@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callAgentTool, validateArguments, agentTools, STUDIO_VERSION } from '../src/agent-tools.mjs';
+import { callAgentTool, validateArguments, fullInputSchema, STUDIO_VERSION } from '../src/agent-tools.mjs';
 
 const projectId = '00000000-0000-0000-0000-000000000000';
-const schema = name => agentTools.find(t => t.name === `studio_${name}`).inputSchema;
+// The schema a call is checked against; the published list leaves out what the caller does not need (id patterns).
+const schema = name => fullInputSchema(`studio_${name}`);
 const errorFor = (value, definition, location = 'arguments') => {
   let error;
   try { validateArguments(value, definition, location); } catch (caught) { error = caught; }
