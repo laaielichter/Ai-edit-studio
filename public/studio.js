@@ -10,7 +10,7 @@ import { reviewEdit } from './insights.js';
 import { Timeline } from './timeline.js';
 import { Player, cssLook } from './player.js';
 import { initDirector, renderDirector, onTab, resetDirector, autoEdit } from './director.js';
-import { initDirector07, render07, onTab07, reset07, decorateExport } from './director07.js';
+import { initDirector07, render07, renderShot as renderShot07, onTab07, reset07, decorateExport } from './director07.js';
 import { initDirector08, render08, onTab08, reset08 } from './director08.js';
 import { initDirector09, render09, onTab09 } from './director09.js';
 import { initMusic, renderMusic, onTabMusic } from './music.js';
@@ -49,7 +49,7 @@ async function api(url, method = 'GET', data) {
   return result;
 }
 const endpoint = (action = '') => `/api/studio/projects/${state.project.id}${action ? `/${action}` : ''}`;
-const media = (kind, key) => `${endpoint('media')}/${kind}/${key}`;
+const media = (kind, key) => { const v = ['source', 'filmstrip', 'thumbnail'].includes(kind) && state.project?.sources[key]?.nested?.signature; return `${endpoint('media')}/${kind}/${key}${v ? `?v=${v}` : ''}`; };
 const sources = () => state.project?.sources ?? [];
 const sourceDims = () => sources().map(s => ({ duration: s.duration }));
 const busy = () => state.pending || Boolean(state.project && busyStates.includes(state.project.status));
@@ -329,7 +329,7 @@ function renderInspector() {
   const i = selectedIndex(), clip = state.clips[i];
   $('shot-form').hidden = !clip; $('shot-empty').hidden = Boolean(clip);
   $('analysis-cta').hidden = Boolean(state.clips.length && state.project?.analyzed);
-  renderShotControls();
+  renderShotControls(); renderShot07();
   if (!clip) return;
   const row = layout(state.clips)[i];
   const many = state.selection.size > 1;
@@ -384,7 +384,7 @@ function renderSources() {
       const u = el('i', 'used'); u.style.left = `${c.start / s.duration * 100}%`; u.style.width = `${(c.end - c.start) / s.duration * 100}%`; strip.append(u);
     }
     const used = state.clips.filter(c => c.sourceIndex === i).reduce((a, c) => a + c.end - c.start, 0);
-    const meta = el('div', 'meta'); meta.append(el('span', '', s.name), el('span', 'muted', s.still ? t('still image · {s} s used', { s: used.toFixed(1) }) : t('{d} · {p}% used', { d: formatTime(s.duration, 0), p: Math.round(used / s.duration * 100) })));
+    const meta = el('div', 'meta'); meta.append(el('span', '', s.nested ? `⧉ ${s.name}` : s.name), ...(s.hdr ? [el('span', 'tag', 'HDR')] : []), el('span', 'muted', s.still ? t('still image · {s} s used', { s: used.toFixed(1) }) : t('{d} · {p}% used', { d: formatTime(s.duration, 0), p: Math.round(used / s.duration * 100) })));
     b.append(strip, meta);
     const energy = state.curves?.[i]?.energy;
     if (energy) {
@@ -687,7 +687,7 @@ function socialFormat(shape, size) {
 }
 function exportFormats() {
   const size = $('socialSize')?.value ?? '1080';
-  return [$('masterFormat').value, ...[['exportVertical', 'vertical'], ['exportShare', 'whatsapp'], ['exportSquare', 'square'], ['exportPortrait', 'portrait']].filter(([id]) => $(id).checked).map(([, f]) => f === 'whatsapp' ? f : socialFormat(f, size)), ...($('exportStems')?.checked ? ['stems'] : [])];
+  return [$('masterFormat').value, ...[['exportVertical', 'vertical'], ['exportShare', 'whatsapp'], ['exportSquare', 'square'], ['exportPortrait', 'portrait']].filter(([id]) => $(id).checked).map(([, f]) => f === 'whatsapp' ? f : socialFormat(f, size)), ...($('exportHdr')?.checked ? [$('masterFormat').value === 'uhd' ? 'hdr4k' : 'hdr'] : []), ...($('exportStems')?.checked ? ['stems'] : [])];
 }
 async function detectBeats() {
   if (!state.options.music) return toast(t('Choose a music file first.'));

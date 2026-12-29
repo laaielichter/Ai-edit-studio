@@ -1,6 +1,12 @@
 # AI Edit Studio — agent- en vibe-editinterface — Director 0.21
 
-> **Nieuw in 0.19 (72 tools) — kleur en effecten.** `studio_effects` legt lagen over de montage: `{action:"add",
+> **Nieuw in 0.20 (73 tools) — montages in montages, HDR en bewegende maskers.** `studio_nest {action:"nest", clips:[…], name}` maakt
+> van shots naast elkaar een eigen project en hier één clip; `action:"insert", from:"<projectId>", at` zet een bestaand project erin. Daarna
+> `studio_wait`. Bewerk `nested.projectId` als elk project; een render van het geheel pakt vanzelf de nieuwste versie, per formaat opnieuw
+> gekaderd. `NESTED_SHORTER`: `action:"update"`. Uit elkaar halen: `unnest`. HDR-beeld wordt vanzelf SDR; HDR eruit met `formats:["hdr"]`. Een masker beweegt met
+> `mask:{shape:"ellipse"|"rect", keys:[[seconde, x, y, w, h], …]}`.
+>
+> **Nieuw in 0.19 — kleur en effecten.** `studio_effects` legt lagen over de montage: `{action:"add",
 > effect:{type, clip?|at, end, amount|keys, mask?}}` of een look `{action:"preset", preset:"beat-punch", on:"beats", every:4}`.
 > `dryRun:true, image:true` geeft het beeld terug en bewaart niets. Met `clip` tellen de seconden in de BRON en volgt de laag het
 > shot; zonder `clip` op de TIJDLIJN. Alles wat kan: `studio_guide {topic:"effects"}`. `studio_frame {at}` is één beeld van de

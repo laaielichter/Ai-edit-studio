@@ -14,6 +14,31 @@
   render, call the MCP server, close.
 - Rewritten: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with what the apps contain.
 
+## 0.20.0 — edits inside edits, HDR in and out, masks that move (73 tools)
+
+- **Nested edits** (Shot tab → Edit in an edit, `studio_nest`). Shots next to each other become a project of their own and one clip
+  in their place; the length stays the same. Or put another project in as a clip. Up to three deep, and never inside itself.
+  - Renders look whether the nested edit changed and use its newest state. When it became too short for its clip, the render says so
+    instead of moving your edit; `action:"update"` fits the clip.
+  - Every format gets the nested edit in its own shape, so a 9:16 export keeps the 9:16 framing of the shots inside. With a hidden area
+    or a mask on the timeline around it, it is cropped along with the rest, so the area stays on the right place.
+  - Grades, tracked subjects, bleeps and effects on a shot go along; texts, music and B-roll stay on the timeline. Words and captions keep
+    working around it. "Take apart" gives the shots back.
+- **HDR footage** (HLG and HDR10/PQ, also Dolby Vision with such a picture inside) is accepted and turned into a BT.709 picture, in the
+  editor, thumbnails, frames, proxies and renders, with any FFmpeg. It used to be refused. Dolby Vision profile 5 is still refused, with the
+  reason.
+- **HDR export**: the formats `hdr` (1080p), `hdr4k` and `verticalhdr` (9:16), or "HDR" in the Export tab. HEVC Main 10, HLG, BT.2020. The whole
+  picture is worked out in 10 bit: grades, looks, LUTs, effects, masks, layers, texts and captions included.
+  - Ordinary footage, texts and logos have the brightness and colours of the normal export (white at 203 nits, BT.2408). Only the highlights
+    of HDR footage are brighter. PQ footage is brought to HLG; above 1000 nits it stops.
+  - `studio_check`, `studio_watch`, frames, comparisons and GIFs of an HDR export are read as a normal picture.
+  - Needs an FFmpeg with libx265 (`HDR_UNAVAILABLE` says so) and always uses the software encoder, so it takes longer. Stabilised shots
+    and nested edits go in as 8-bit pictures. Previews stay SDR.
+- **Moving masks**: `mask.keys: [[second, x, y, w, h], …]` for an ellipse or rectangle, and "Place at playhead" in the editor.
+- **Thumbnails, covers and stills** have the grade, effects and hidden areas of the edit.
+- Fixed: the buttons for punch-in zooms and the speed ramp stayed grey after selecting a shot, until the next change.
+- Fixed: a brand intro or outro in HDR came out grey.
+
 ## 0.19.0 — colour and effects (72 tools)
 
 - **Effect layers** (Effects tab, `studio_effects`, edit steps `add_effect`, `update_effect`, `remove_effect`). 21 effects on a shot,

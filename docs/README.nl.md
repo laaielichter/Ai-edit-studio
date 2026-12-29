@@ -23,9 +23,19 @@ gebouwd, en de controlegetallen staan bij de release.
 model op je computer (Ollama, LM Studio) of op je eigen sleutel voor Claude, OpenAI of OpenRouter. Elk antwoord dat de montage
 verandert, maak je met één klik ongedaan. Andere agents op je computer koppel je ook met één klik.
 
+## Director 0.20 — montages in montages, HDR erin en eruit
+
+- **Een montage in een montage** — selecteer shots en klik op "Geselecteerde shots nesten": ze worden één clip die je weer kunt openen. Of zet
+  een heel ander project erin, zoals één intro voor tien video's. Verander de binnenkant en de volgende render laat het zien.
+- **Per formaat opnieuw gekaderd** — in 9:16 houden de shots binnenin hun eigen 9:16-uitsnede.
+- **HDR-beeld werkt gewoon** — HLG en HDR10 van telefoon en camera worden een normaal beeld.
+- **Exporteren in echt HDR** — 10 bit HLG voor HDR-schermen en YouTube HDR, breed of 9:16. Kleuren, effecten, teksten en logo's blijven
+  zoals in de gewone export; alleen de lichte delen van HDR-beelden zijn feller.
+- **Maskers die bewegen**, en thumbnails met de kleur en effecten van je montage.
+
 ## Director 0.19 — kleur en effecten
 
-De nieuwste versie: 72 tools voor agents (MCP, HTTP/OpenAPI, CLI) en dezelfde functies in de editor. Alles tussen 0.4.1
+De nieuwste versie: 73 tools voor agents (MCP, HTTP/OpenAPI, CLI) en dezelfde functies in de editor. Alles tussen 0.4.1
 en 0.12 (Director-modus, monteren via tekst, geanimeerde ondertitels, lange montages, muziek-engine, story-documenten)
 staat in de Engelse [README](../README.md) en de [changelog](../CHANGELOG.md).
 
@@ -228,7 +238,7 @@ start die als subprocess. Zie [agenthandleiding](../AGENT-GUIDE.md) voor configu
 een volledige workflow en een kopieerbare vibe-editopdracht.
 
 **Kwaliteitsgrens (0.3; sinds 0.4.1: 20 minuten, 200 shots, 24 bronnen van maximaal 2 uur):** destijds 120 seconden montage, 48 clips, 12 bronnen van maximaal
-één uur. SDR/H.264-uitvoer. Upscaling is Lanczos, geen AI-detailreconstructie.
+één uur. SDR/H.264-uitvoer, of HDR (HLG, 10 bit HEVC) met de software-encoder. Upscaling is Lanczos, geen AI-detailreconstructie.
 Langere YouTube-afleveringen, semantische highlightselectie, automatische spraakherkenning,
 gezichtsvolgen en publicatie naar platforms zijn nog niet geïmplementeerd.
 Een cloudagent kan toolresultaten/gevraagde previewframes ontvangen; zie [privacy](../PRIVACY.md).
@@ -289,7 +299,7 @@ niet als compatibel gevalideerd.
 ### Grenzen en bewijs
 
 Maximaal 12 bronnen, één uur per bron, 120 s per montage en 48 fragmenten.
-HDR-invoer wordt expliciet afgewezen totdat tonemapping is gevalideerd. Sommige
+HDR-invoer (HLG en HDR10) wordt omgezet naar SDR, of blijft HDR in een HDR-export; Dolby Vision profiel 5 wordt geweigerd. Sommige
 bronformaten spelen niet rechtstreeks in de browser, maar een MP4-preview wel.
 De planner gebruikt meetbare beeld-/audiosignalen, geen semantisch AI-begrip van
 wat in de game belangrijk is. Bekijk en corrigeer dus zelf de selectie.

@@ -218,10 +218,10 @@ export function cubeFile(fn, title = 'AI Edit Studio grade', size = 33) {
 
 // ------------------------------------------------------------------------------------------------- effect layers
 
-function normalizeMask(m, name) {
+function normalizeMask(m, name, least = -LIMITS.editSeconds, most = LIMITS.sourceSeconds) {
   if (m === null || m === undefined || m === '') return null;
   if (typeof m !== 'object' || Array.isArray(m)) fail(`${name}: mask is an object {shape, x, y, w, h, feather, invert}.`);
-  const unknown = Object.keys(m).find(k => !['shape', 'x', 'y', 'w', 'h', 'feather', 'invert', 'points', 'track', 'color', 'range', 'luma'].includes(k));
+  const unknown = Object.keys(m).find(k => !['shape', 'x', 'y', 'w', 'h', 'feather', 'invert', 'points', 'track', 'keys', 'color', 'range', 'luma'].includes(k));
   if (unknown) fail(`${name}: unknown mask field "${unknown.slice(0, 30)}".`);
   const track = m.track === undefined || m.track === null || m.track === '' ? null : String(m.track);
   if (track && !/^[a-z0-9]{1,24}$/.test(track)) fail(`${name}: mask.track is the id of a track from studio_track_subject.`);
@@ -235,10 +235,21 @@ function normalizeMask(m, name) {
     if (!Array.isArray(m.points) || m.points.length < 3 || m.points.length > 40) fail(`${name}: a polygon mask needs 3 to 40 points [x, y].`);
     out.points = m.points.map(p => { if (!Array.isArray(p) || p.length !== 2) fail(`${name}: a mask point is [x, y] in fractions of the frame.`); return [numberIn(p[0], 0, 1, `${name}: mask point x`), numberIn(p[1], 0, 1, `${name}: mask point y`)]; });
   } else if (track) { out.track = track; out.w = m.w === undefined ? 1.4 : numberIn(m.w, 0.5, 6, `${name}: mask.w (times the tracked box)`); out.h = m.h === undefined ? out.w : numberIn(m.h, 0.5, 6, `${name}: mask.h (times the tracked box)`); }
-  else if (shape !== 'all') {
+  else if (Array.isArray(m.keys) && m.keys.length) {
+    if (!['ellipse', 'rect'].includes(shape)) fail(`${name}: a mask with keys is an ellipse or a rect.`);
+    if (m.keys.length > 100) fail(`${name}: at most 100 mask keys.`);
+    out.keys = m.keys.map(k => {
+      if (!Array.isArray(k) || (k.length !== 3 && k.length !== 5)) fail(`${name}: a mask key is [second, x, y, w, h], in the same seconds as at and end.`);
+      const w = numberIn(k[3] ?? m.w ?? 0.5, 0.01, 2, `${name}: mask key w`), h = numberIn(k[4] ?? m.h ?? 0.5, 0.01, 2, `${name}: mask key h`);
+      return [r3(numberIn(k[0], least, most, `${name}: mask key second`)), r4(numberIn(k[1], -1, 1, `${name}: mask key x`)), r4(numberIn(k[2], -1, 1, `${name}: mask key y`)), r4(w), r4(h)];
+    }).sort((a, b) => a[0] - b[0]);
+    if (out.keys.some((k, i) => i && k[0] - out.keys[i - 1][0] < 0.005)) fail(`${name}: two mask keys are at the same moment.`);
+    [out.x, out.y, out.w, out.h] = out.keys[0].slice(1);
+  } else if (shape !== 'all') {
     out.w = m.w === undefined ? (shape === 'linear' ? 1 : 0.5) : numberIn(m.w, 0.01, 2, `${name}: mask.w`); out.h = m.h === undefined ? 0.5 : numberIn(m.h, 0.01, 2, `${name}: mask.h`);
     out.x = m.x === undefined ? r4((1 - out.w) / 2) : numberIn(m.x, -1, 1, `${name}: mask.x`); out.y = m.y === undefined ? (shape === 'linear' ? 0 : r4((1 - out.h) / 2)) : numberIn(m.y, -1, 1, `${name}: mask.y`);
   }
+  if (Array.isArray(m.keys) && m.keys.length && !out.keys) fail(`${name}: mask keys need shape ellipse or rect, without a track.`);
   if (m.color !== undefined && m.color !== null && m.color !== '') { out.color = m.color === 'skin' ? '#c68863' : hex(m.color, `${name}: mask.color`); out.range = m.range === undefined ? 0.15 : numberIn(m.range, 0.01, 0.6, `${name}: mask.range`); }
   if (m.luma !== undefined && m.luma !== null) {
     if (!Array.isArray(m.luma) || m.luma.length !== 2) fail(`${name}: mask.luma is [darkest, lightest], 0–1.`);
@@ -272,15 +283,17 @@ export function normalizeEffect(value, index = 0) {
     if (!Array.isArray(e.keys) || e.keys.length > MAX_EFFECT_KEYS) fail(`${name}: 1 to ${MAX_EFFECT_KEYS} keys [second, amount].`);
     out.keys = e.keys.map(k => { if (!Array.isArray(k) || k.length !== 2) fail(`${name}: a key is [second, amount 0–1], in the same seconds as at and end.`); return [r3(numberIn(k[0], least, most, `${name}: key second`)), numberIn(k[1], 0, 1, `${name}: key amount`)]; }).sort((a, b) => a[0] - b[0]);
     if (out.keys.some((k, i) => i && k[0] - out.keys[i - 1][0] < 0.005)) fail(`${name}: two keys are at the same moment.`);
-    const ease = e.ease ?? 'smooth'; if (!EASES.includes(ease)) fail(`${name}: ease must be ${EASES.join(', ')}.`);
-    if (ease !== 'smooth') out.ease = ease;
   } else out.amount = e.amount === undefined || e.amount === null ? kind.amount : numberIn(e.amount, 0, 1, `${name}: amount`);
   for (const k of ['fadeIn', 'fadeOut']) if (e[k]) out[k] = r3(numberIn(e[k], 0, 30, `${name}: ${k}`));
   if (e.type === 'grade') { try { out.settings = normalizeGrade(e.settings, 'settings') ?? {}; } catch (x) { fail(`${name}: ${x.message}`); } }
   else if (e.settings && Object.keys(e.settings).length) fail(`${name}: settings are for type grade.`);
   if (['fill', 'duotone'].includes(e.type)) { out.color = hex(e.color ?? (e.type === 'fill' ? '#ffffff' : '#1b1464'), `${name}: color`); if (e.type === 'duotone') out.color2 = hex(e.color2 ?? '#ffd166', `${name}: color2`); }
-  const mask = normalizeMask(e.mask, name);
+  const mask = normalizeMask(e.mask, name, least, most);
   if (mask) { if (kind.frame) fail(`${name}: ${e.type} moves the whole frame and takes no mask.`); out.mask = mask; }
+  if (out.keys || mask?.keys) {
+    const ease = e.ease ?? 'smooth'; if (!EASES.includes(ease)) fail(`${name}: ease must be ${EASES.join(', ')}.`);
+    if (ease !== 'smooth') out.ease = ease;
+  }
   const label = String(e.label ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60); if (label) out.label = label;
   if (e.off !== undefined && typeof e.off !== 'boolean') fail(`${name}: off is true or false.`);
   if (e.off) out.off = true;
@@ -294,6 +307,14 @@ export function normalizeEffects(rows = []) {
   return out;
 }
 
+/** The box of a drawn mask at second t (same clock as its keys): it moves from key to key with the ease of the layer. */
+export function maskBoxAt(mask, t, ease = 'smooth') {
+  const k = mask.keys; if (!k?.length) return { x: mask.x, y: mask.y, w: mask.w, h: mask.h };
+  const box = q => ({ x: q[1], y: q[2], w: q[3], h: q[4] }), i = k.findIndex(q => q[0] > t);
+  if (i === 0) return box(k[0]); if (i < 0) return box(k.at(-1));
+  const a = k[i - 1], b = k[i], p = (t - a[0]) / (b[0] - a[0]), f = ease === 'hold' ? 0 : ease === 'linear' ? p : p * p * (3 - 2 * p);
+  return box(a.map((v, j) => v + (b[j] - v) * f));
+}
 /** The strength of a resolved effect (timeline seconds) at timeline second t. */
 export function amountAt(e, t) {
   if (t < e.at - 1e-6 || t > e.end + 1e-6) return 0;
@@ -335,7 +356,7 @@ export function resolveEffects(effects = [], clips = []) {
     const at = Math.max(r.visibleStart, place(e.at ?? r.start)), end = Math.min(r.visibleEnd, place(e.end ?? r.end));
     if (end - at <= 0.02) return;
     const from = place(e.at ?? r.start), to = place(e.end ?? r.end);
-    const row = { ...e, index, at, end, ...(from < at ? { from } : {}), ...(to > end ? { to } : {}), ...(e.keys ? { keys: e.keys.map(([s, v]) => [place(s), v]) } : {}) };
+    const row = { ...e, index, at, end, ...(from < at ? { from } : {}), ...(to > end ? { to } : {}), ...(e.keys ? { keys: e.keys.map(([s, v]) => [place(s), v]) } : {}), ...(e.mask?.keys ? { mask: { ...e.mask, keys: e.mask.keys.map(k => [place(k[0]), ...k.slice(1)]) } } : {}) };
     for (const k of ['fadeIn', 'fadeOut']) if (e[k]) row[k] = e[k] / speed;
     out.push(row);
   });

@@ -2,7 +2,7 @@
 // the same operation an agent sends (add_effect, update_effect, set {grade, volume}).
 import { t } from './i18n.js';
 import { formatTime, layout } from './edit-ops.js';
-import { EFFECTS, EFFECT_PRESETS, GRADE_SLIDERS, COLOR_FAMILIES, CURVES, WHEELS, MASK_SHAPES, amountAt, curveFunction, normalizeEffect, normalizeGrade, presetEffects, resolveEffects } from './effects.js';
+import { EFFECTS, EFFECT_PRESETS, GRADE_SLIDERS, COLOR_FAMILIES, CURVES, WHEELS, MASK_SHAPES, amountAt, curveFunction, maskBoxAt, normalizeEffect, normalizeGrade, presetEffects, resolveEffects } from './effects.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
@@ -172,6 +172,17 @@ function maskEditor(e) {
   if (!m) return box;
   if (m.shape === 'polygon') box.append(button(drawing === e.id ? t('Done drawing') : t('Draw a new shape'), drawing === e.id ? 'primary' : 'ghost', () => { if (drawing === e.id) { finishDrawing(e); } else { drawing = e.id; ui.points = []; renderEffects(); } }));
   if (m.shape !== 'all') box.append(slider('Soft edge', m.feather ?? 0.3, 0, 1, 0.01, { input: v => live(e, { mask: { ...m, feather: v } }), commit: v => set({ feather: v }) }), el('p', 'help', m.track ? t('The mask moves along with the subject.') : t('Drag the outline in the 16:9 monitor to place it, and its corner to resize it.')));
+  if (['ellipse', 'rect'].includes(m.shape) && !m.track) {
+    const time = clock(e), now = () => time.of(ctx.state.playhead), keys = el('div', 'fx-keys'); // the panel is not drawn again when the playhead moves
+    keys.append(button(t('◆ Place at playhead'), 'secondary', () => change(e, { mask: maskKeyed(m, now(), maskBoxAt(m, now(), e.ease), true) }, t('Mask')), t('The mask moves from point to point. Go to another moment and drag the outline.')));
+    if (m.keys) {
+      if (m.keys.length <= 24) keys.append(...m.keys.map((k, i) => { const b = button(formatTime(time.back(k[0]), 1), 'ghost', () => ctx.seek(time.back(k[0])), t('Go to this point; double-click removes it')); b.ondblclick = () => { const next = m.keys.filter((_, j) => j !== i); change(e, { mask: next.length ? { ...m, keys: next } : still(m, k) }, t('Mask')); }; return b; }));
+      else keys.append(el('span', 'muted small', t('{n} keys', { n: m.keys.length })));
+      if (!e.keys) keys.append(pick([['smooth', t('Soft')], ['linear', t('Straight')], ['hold', t('Jump')]], e.ease ?? 'smooth', v => change(e, { ease: v }), t('Between points')));
+      keys.append(button(t('Stand still'), 'ghost danger', () => { const b = maskBoxAt(m, now(), e.ease); change(e, { mask: still(m, [0, b.x, b.y, b.w, b.h]) }, t('Mask')); }));
+    }
+    box.append(keys);
+  }
   if (m.track) box.append(slider('Size', m.w ?? 1.4, 0.5, 6, 0.05, { input: v => live(e, { mask: { ...m, w: v, h: v } }), commit: v => set({ w: v, h: v }) }));
   const inv = el('label', 'toggle'), check = el('input'); check.type = 'checkbox'; check.checked = Boolean(m.invert); check.onchange = () => set({ invert: check.checked }); inv.append(check, ` ${t('Everywhere except here')}`); box.append(inv);
   const col = el('label', 'toggle'), cc = el('input'); cc.type = 'checkbox'; cc.checked = Boolean(m.color); cc.onchange = () => { const { color, range, ...x } = m; change(e, { mask: cc.checked ? { ...m, color: '#d02020' } : x.shape === 'all' && !x.luma ? null : x }, t('Mask')); }; col.append(cc, ` ${t('Only this colour')}`);
@@ -181,9 +192,16 @@ function maskEditor(e) {
 }
 
 // ------------------------------------------------------------------ the mask in the monitor
+/** The mask with its box at second `now`: a new or changed point when it moves (or `start`), otherwise its one place. */
+function maskKeyed(m, now, b, start = false) {
+  if (!m.keys && !start) return { ...m, ...b };
+  return { ...m, keys: [...(m.keys ?? []).filter(k => Math.abs(k[0] - now) > 0.04), [now, r3(b.x), r3(b.y), r3(b.w), r3(b.h)]].sort((a, b) => a[0] - b[0]) };
+}
+const still = (m, k) => { const { keys, ...rest } = m; return { ...rest, x: k[1], y: k[2], w: k[3], h: k[4] }; };
+let dragging = false;
 function renderMask() {
   const root = $('stage-mask'); if (!root) return;
-  const e = active && ctx.state.aspect === '16:9' && ctx.state.mode === 'program' ? list().find(x => x.id === open) : null, m = e?.mask;
+  const e = active && ctx.state.aspect === '16:9' && ctx.state.mode === 'program' ? list().find(x => x.id === open) : null, m = e?.mask, box = m?.keys ? maskBoxAt(m, clock(e).of(ctx.state.playhead), e.ease) : m;
   root.classList.toggle('drawing', Boolean(drawing)); root.replaceChildren();
   if (!m || m.track || m.shape === 'all') return;
   if (m.shape === 'polygon') {
@@ -191,7 +209,7 @@ function renderMask() {
     svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); poly.setAttribute('points', pts.map(p => `${p[0] * 100},${p[1] * 100}`).join(' ')); svg.append(poly); root.append(svg);
     pts.forEach((p, i) => { const b = el('b'); b.style.left = `${p[0] * 100}%`; b.style.top = `${p[1] * 100}%`; b.dataset.point = i; root.append(b); });
   } else {
-    const i = el('i', m.shape); Object.assign(i.style, { left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` }); i.append(el('b')); root.append(i);
+    const i = el('i', m.shape); Object.assign(i.style, { left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }); i.append(el('b')); root.append(i);
   }
 }
 function finishDrawing(e) { const points = ui.points ?? []; drawing = null; if (points.length >= 3) change(e, { mask: { ...e.mask, points } }, t('Mask')); else renderEffects(); }
@@ -203,17 +221,18 @@ function wireMask() {
     ev.preventDefault();
     if (drawing) { if (ui.points.length >= 3 && Math.hypot(...at(ev).map((v, i) => v - ui.points[0][i])) < 0.03) return finishDrawing(e); if (ui.points.length < 40) ui.points.push(at(ev)); return renderMask(); }
     const point = ev.target.dataset?.point, resize = ev.target.tagName === 'B', x0 = ev.clientX, y0 = ev.clientY; if (ev.target === root) return;
-    let next = m; root.setPointerCapture(ev.pointerId);
+    let next = m; root.setPointerCapture(ev.pointerId); dragging = true;
+    const now = clock(e).of(ctx.state.playhead), was = m.keys ? maskBoxAt(m, now, e.ease) : m; let box = was;
     const move = q => {
       const dx = (q.clientX - x0) / frame.width, dy = (q.clientY - y0) / frame.height, lim = (v, a, b) => r3(Math.min(b, Math.max(a, v)));
       if (point !== undefined) next = { ...m, points: m.points.map((p, i) => (i === Number(point) ? at(q) : p)) };
       else if (m.shape === 'polygon') next = { ...m, points: m.points.map(p => [lim(p[0] + dx, 0, 1), lim(p[1] + dy, 0, 1)]) };
-      else next = resize ? { ...m, w: lim(m.w + dx, 0.03, 2), h: lim(m.h + dy, 0.03, 2) } : { ...m, x: lim(m.x + dx, -1, 1), y: lim(m.y + dy, -1, 1) };
+      else { box = resize ? { x: was.x, y: was.y, w: lim(was.w + dx, 0.03, 2), h: lim(was.h + dy, 0.03, 2) } : { x: lim(was.x + dx, -1, 1), y: lim(was.y + dy, -1, 1), w: was.w, h: was.h }; next = maskKeyed(m, now, box); }
       live(e, { mask: next });
       if (next.points) { root.querySelector('polygon')?.setAttribute('points', next.points.map(p => `${p[0] * 100},${p[1] * 100}`).join(' ')); root.querySelectorAll('b').forEach((b, i) => { b.style.left = `${next.points[i][0] * 100}%`; b.style.top = `${next.points[i][1] * 100}%`; }); }
-      else { const i = root.querySelector('i'); if (i) Object.assign(i.style, { left: `${next.x * 100}%`, top: `${next.y * 100}%`, width: `${next.w * 100}%`, height: `${next.h * 100}%` }); }
+      else { const i = root.querySelector('i'); if (i) Object.assign(i.style, { left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }); }
     };
-    const up = () => { root.removeEventListener('pointermove', move); if (next !== m) change(e, { mask: next }, t('Mask')); };
+    const up = () => { dragging = false; root.removeEventListener('pointermove', move); if (next !== m) change(e, { mask: next }, t('Mask')); };
     root.addEventListener('pointermove', move); root.addEventListener('pointerup', up, { once: true }); root.addEventListener('pointercancel', up, { once: true });
   });
 }
@@ -252,7 +271,7 @@ export function renderEffects() {
 }
 /** While the playhead moves: the strength slider of a layer with keys shows the value at that moment. */
 export function followEffects(time) {
-  if (!active || !open) return; const e = list().find(x => x.id === open); if (!e?.keys) return;
+  if (!active || !open) return; const e = list().find(x => x.id === open); if (e?.mask?.keys && !dragging) renderMask(); if (!e?.keys) return;
   const range = document.querySelector('[data-fx=amount] input'); if (!range || document.activeElement === range && !ctx.player.playing) return;
   range.value = amountAt({ ...e, at: -1, end: 1e9, fadeIn: 0, fadeOut: 0 }, clock(e).of(time)); range.previousElementSibling.textContent = fmt(range.value, 0.01);
 }

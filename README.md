@@ -1,14 +1,14 @@
 <p align="center"><img src="docs/site/assets/icon.png" alt="AI Edit Studio icon" width="96" height="96"></p>
 
 # AI Edit Studio — Director 0.21
-<p align="center"><b>The video editor your AI agent can really use. And so can you.</b><br>72 editing tools for any agent, one timeline for people, everything on your own computer.</p>
+<p align="center"><b>The video editor your AI agent can really use. And so can you.</b><br>73 editing tools for any agent, one timeline for people, everything on your own computer.</p>
 <p align="center"><a href="https://laaielichter.github.io/Ai-edit-studio/">Website</a> · <a href="#the-app">Download the app</a> · <a href="#quick-start">Quick start</a> · <a href="docs/INTEGRATIONS.md">Connect your agent</a> · <a href="docs/WHATS-NEW.md">What's new</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center"><a href="https://www.npmjs.com/package/ai-edit-studio"><img src="https://img.shields.io/npm/v/ai-edit-studio?style=flat-square&color=ff603d" alt="npm version"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-202220?style=flat-square" alt="License: MIT"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/laaielichter/Ai-edit-studio/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=507553" alt="Good first issues"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/stargazers"><img src="https://img.shields.io/github/stars/laaielichter/Ai-edit-studio?style=social" alt="GitHub stars"></a></p>
 
 <a href="https://laaielichter.github.io/Ai-edit-studio/"><img src="docs/site/assets/editor.webp" alt="The editor: a monitor, a timeline with four shots, effect layers, titles and music, and the panel with looks" width="1200"></a>
 
-A **local-first video editor** for AI agents and the people they work with. One engine, the same 72 tools over MCP, HTTP,
+A **local-first video editor** for AI agents and the people they work with. One engine, the same 73 tools over MCP, HTTP,
 OpenAPI and the command line, and a pro timeline in your browser. Your footage never leaves your machine; originals are only read.
 
 ## The app
@@ -75,7 +75,20 @@ More ways to install are [further down](#install-and-start-windows-beta).
 | **Privacy** | blur, pixelate or box a face or a plate that moves, bleep words |
 | **Deliver** | 16:9, 9:16, 1:1 and 4:5 up to 4K, platform rules, thumbnails and post drafts, timelines from and to Premiere, Resolve and Final Cut Pro |
 
-### New in 0.19: colour and effects
+### New in 0.20: edits inside edits, and HDR in and out
+
+- **An edit in an edit** — select shots, press "Nest selected shots", and they become one clip that you can open again. Or put a whole
+  other project in: one intro for ten videos. Change the inside and the next render shows it.
+- **Framed again for every format** — in 9:16 the shots inside keep their own 9:16 framing. It is not a crop of a wide picture.
+- **HDR footage just works** — HLG and HDR10 from phones and cameras become a normal picture with natural highlights, in the
+  editor, thumbnails and renders.
+- **Export in real HDR** — 10-bit HLG for HDR screens and YouTube HDR, wide or 9:16. Your grades, effects, texts and logos keep the
+  colours of the normal export; only the highlights of HDR footage shine brighter.
+- **Masks that move** — give an ellipse or rectangle points in time, and the effect moves along.
+- **Thumbnails look like your edit** — covers and stills now have its colour, effects and hidden areas.
+- **The same for agents** — `studio_nest` nests, inserts, updates and takes apart; captions and words go along.
+
+### Since 0.19: colour and effects
 
 <p><img src="docs/site/assets/looks/golden-hour.webp" alt="Look: golden hour" width="32%"> <img src="docs/site/assets/looks/day-for-night.webp" alt="Look: day for night" width="32%"> <img src="docs/site/assets/looks/color-pop.webp" alt="Look: one colour" width="32%"></p>
 
@@ -197,7 +210,7 @@ The server binds to `127.0.0.1:32146` only (`GAME_TRAILER_STUDIO_PORT` to change
   Final Cut Pro. Effects and grades of other editors do not come along.
 - A graphics card only speeds up the encoding: on an RTX 5080 a final render was 2.5 to 3 times as fast as in software, a
   preview was not faster. AMD, Intel and Apple encoders were not timed ([BENCHMARKS.md](BENCHMARKS.md)).
-- SDR / H.264 output; 4K is Lanczos upscaling, not AI detail.
+- SDR / H.264 output, or HDR (HLG, 10-bit HEVC) with the software encoder; 4K is Lanczos upscaling, not AI detail.
 - Beta: not yet verified by many outside users. Bug reports are welcome as GitHub issues.
 
 ## Made in the open

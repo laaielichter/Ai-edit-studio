@@ -45,7 +45,7 @@
         <button id="welcome-agent" class="ghost big">Connect your agent</button><a class="ghost big" href="launch.html">Product page ↗</a></div>
       <ul class="proof">
         <li><b>100% local</b> No upload, no account, originals stay untouched</li>
-        <li><b>Agent-native</b> 72 tools via MCP, HTTP/OpenAPI and CLI · atomic edits, storyboard & review</li>
+        <li><b>Agent-native</b> 73 tools via MCP, HTTP/OpenAPI and CLI · atomic edits, storyboard & review</li>
         <li><b>Edit once</b> 16:9, 9:16, 1:1, 4:5 and WhatsApp from one timeline · up to 20 minutes</li>
       </ul>
     </div>
@@ -199,6 +199,11 @@
             <label class="range-label">Sound cut <small>J ← → L</small> <output id="shot-audioShift-out">0.0 s</output><input id="shot-audioShift" type="range" min="-2" max="2" step="0.1" value="0"></label>
             <p class="help">Negative: this shot's sound starts early under the previous picture (J-cut). Positive: the previous sound carries on (L-cut).</p>
             <div class="row-actions"><button type="button" id="shot-punch" class="ghost" title="Split on the beat (or every 2 s) and alternate a tighter crop">Punch-in zooms</button><button type="button" id="shot-ramp" class="ghost" title="Stepped slow-down over the shot">Speed ramp ↘</button><button type="button" id="shot-freeze" class="ghost">Freeze frame</button></div>
+          </fieldset>
+          <fieldset class="framing"><legend>Edit in an edit</legend>
+            <p class="help" id="nest-help">Select shots that belong together: they become an edit of their own and one clip here. Open it to change it; this edit follows.</p>
+            <div class="row-actions"><button type="button" id="nest-make" class="ghost">Nest selected shots</button><button type="button" id="nest-open" class="secondary" hidden>Open nested edit</button><button type="button" id="nest-apart" class="ghost" hidden>Take apart</button></div>
+            <div class="row-actions"><select id="nest-from" aria-label="Another project"></select><button type="button" id="nest-insert" class="ghost" title="Puts that project in as one clip at the playhead">Put in at playhead</button></div>
           </fieldset>
           <fieldset class="framing"><legend>Volume points <small>louder and softer inside the shot</small></legend><div id="volume-points" class="overlay-list"></div></fieldset>
           <fieldset class="framing"><legend>Stabilise &amp; talking head</legend>
@@ -417,6 +422,7 @@
         <label class="toggle"><input id="exportSquare" type="checkbox"> 1:1 square</label>
         <label class="toggle"><input id="exportPortrait" type="checkbox"> 4:5 portrait</label>
         <label class="toggle"><input id="exportShare" type="checkbox" checked> WhatsApp · max. 16 MiB</label>
+        <label class="toggle"><input id="exportHdr" type="checkbox"> HDR (HLG) <small>10 bit, for HDR screens · slower</small></label>
         <label class="toggle"><input id="exportStems" type="checkbox"> Audio stems <small>dialogue, voice, music, effects, mix · WAV</small></label>
         <button id="export-2" class="primary wide" type="button">Export package ↗</button>
         <h3>Smart reframe</h3>

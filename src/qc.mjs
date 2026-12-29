@@ -1,5 +1,6 @@
 // Quality control of a FINISHED render: loudness (EBU R128), true peak, black and frozen picture,
 // long silences, duration and file size. Measures the real file, not the plan.
+import { hdrKind, viewHdr } from './hdr.mjs';
 import fs from 'node:fs/promises';
 import { findFfmpegTools, probeMedia } from './ffmpeg.mjs';
 import { runProcess } from './process.mjs';
@@ -46,7 +47,7 @@ export async function qcFile(file, options = {}, tools = findFfmpegTools()) {
   const stat = await fs.stat(file);
   const result = await runProcess(tools.ffmpeg, ['-hide_banner', '-nostats', '-protocol_whitelist', 'file,pipe', '-i', file,
     ...(info.audio ? ['-af', 'ebur128=peak=true,silencedetect=noise=-50dB:d=2'] : []),
-    '-vf', 'fps=10,scale=320:-2,blackdetect=d=0.5:pic_th=0.97:pix_th=0.10,freezedetect=n=0.002:d=2', '-f', 'null', '-'],
+    '-vf', `${viewHdr(hdrKind(info.video))}fps=10,scale=320:-2,blackdetect=d=0.5:pic_th=0.97:pix_th=0.10,freezedetect=n=0.002:d=2`, '-f', 'null', '-'],
   { timeoutMs: 60 * 60_000, maxOutputBytes: 64 * 1024 * 1024 });
   const measured = parseQcLog(`${result.stdout ?? ''}\n${result.stderr ?? ''}`);
   const verdict = judgeQc(measured, { ...options, duration: info.duration, bytes: stat.size });

@@ -486,7 +486,9 @@ function compileEffects(story, { scenes, events, drops, beat, duration }) {
     }
     try {
       const { preset, scene: _s, at: _a, until, beats, on, every, ...own } = e;
-      if (preset !== undefined) { if (own.keys || own.settings) fail(`${where}: keys and settings belong to a type, not to a preset.`); out.push(...presetEffects(preset, { at, end, amount: e.amount, mask: e.mask, color: e.color, times })); }
+      const inBeats = m => (m?.keys && Array.isArray(m.keys) ? { ...m, keys: m.keys.map(k => (Array.isArray(k) ? [r3(at + Number(k[0]) * beat), ...k.slice(1)] : k)) } : m);
+      if (own.mask) own.mask = inBeats(own.mask);
+      if (preset !== undefined) { if (own.keys || own.settings) fail(`${where}: keys and settings belong to a type, not to a preset.`); out.push(...presetEffects(preset, { at, end, amount: e.amount, mask: own.mask, color: e.color, times })); }
       // Keys count in beats from the start of the layer.
       else out.push(normalizeEffect({ ...own, ...(own.keys ? { keys: own.keys.map(k => [r3(at + Number(k?.[0]) * beat), k?.[1]]) } : {}), at, end }));
     } catch (x) { if (x instanceof StudioError) throw x; fail(`${where}: ${x.message}`); }

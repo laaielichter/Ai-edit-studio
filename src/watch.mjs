@@ -292,9 +292,9 @@ export function measureSize(width, height) {
   return { w: even(width), h: even(height) };
 }
 /** One frame of a video as RGB at the measuring size. */
-export async function frameRgb(file, time, { w, h }, tools = findFfmpegTools()) {
+export async function frameRgb(file, time, { w, h }, tools = findFfmpegTools(), view = '') {
   const { data, err } = await capture(tools, ['-hide_banner', '-nostdin', '-v', 'error', '-ss', Math.max(0, time).toFixed(3), '-protocol_whitelist', 'file,pipe', '-threads', '1', '-i', file, '-an', '-frames:v', '1',
-    '-vf', `scale=${w}:${h}:flags=area,format=rgb24`, '-f', 'rawvideo', 'pipe:1'], { maxBytes: w * h * 3 + 16 });
+    '-vf', `${view}scale=${w}:${h}:flags=area,format=rgb24`, '-f', 'rawvideo', 'pipe:1'], { maxBytes: w * h * 3 + 16 });
   if (data.length < w * h * 3) throw new StudioError('WATCH_FRAME', `No frame at ${time.toFixed(2)} s. ${err}`.trim());
   return data.subarray(0, w * h * 3);
 }
@@ -413,14 +413,14 @@ const READ_CHARS_PER_SECOND = 20;
  * texts = normalised options.texts (TIMELINE s); cues = mapCaptions(...) (TIMELINE s).
  */
 export async function watchPicture({ file, width, height, vertical, duration, texts = [], fixed = {}, start = 0, cues = [], captionStyle = 'box', captionPosition = 'low', captionAnimation = 'none', captionCase = 'normal',
-  colors = {}, fontFile = null, fontName = 'DejaVu Sans', fontsDir = null, platform = null, dir, tools = findFfmpegTools(), maxTexts = 100, maxCues = 60, hasAss = true }) {
+  colors = {}, fontFile = null, fontName = 'DejaVu Sans', fontsDir = null, platform = null, dir, tools = findFfmpegTools(), maxTexts = 100, maxCues = 60, hasAss = true, view = '' }) {
   const size = measureSize(width, height), { w, h } = size;
   const zone = safeZone(platform, width, height);
   const c = filterColors(colors), textRgb = hexRgb(c.text);
   const draw = { w, h, renderW: width, renderH: height, vertical, colors, fontFile, fontName, fontsDir, dir, tools };
   const issues = [], measured = { frames: 0, texts: { total: 0, measured: 0 }, fixed: { total: 0, measured: 0 }, captions: { total: cues.length, measured: 0 } };
   const frames = new Map();
-  const frameAt = t => { const key = t.toFixed(2); if (!frames.has(key)) { frames.set(key, frameRgb(file, t, size, tools)); measured.frames++; } return frames.get(key); };
+  const frameAt = t => { const key = t.toFixed(2); if (!frames.has(key)) { frames.set(key, frameRgb(file, t, size, tools, view)); measured.frames++; } return frames.get(key); };
   const zoneText = hits => `the ${hits.join(' and ')} of the frame, where ${platform} puts its own ${hits.includes('right') ? 'buttons' : hits.includes('bottom') ? 'caption and buttons' : 'interface'}`;
 
   // --- captions first: where they sit decides where a text may go
@@ -648,7 +648,7 @@ export function proofTimes({ marks = [], first, last, max = 6 }) {
  * Before/after proof: one row of frames from the first render, one from the last, at the same moments.
  * times = [{before, after}] (seconds in each file); at most 6 columns. Returns the JPEG path.
  */
-export async function proofSheet({ before, after, times, output, vertical = false, tools = findFfmpegTools(), drawtext = true }) {
+export async function proofSheet({ before, after, times, output, vertical = false, tools = findFfmpegTools(), drawtext = true, views = {} }) {
   const cols = times.slice(0, 6);
   if (!cols.length) return null;
   const w = vertical ? 180 : 320, h = vertical ? 320 : 180;
@@ -657,7 +657,7 @@ export async function proofSheet({ before, after, times, output, vertical = fals
     const i = cells.length;
     args.push('-ss', Math.max(0, time).toFixed(3), '-protocol_whitelist', 'file,pipe', '-threads', '1', '-i', file);
     const label = drawtext ? `,drawtext=text='${tag} ${time.toFixed(1)}s':fontcolor=white:fontsize=${Math.round(h / 11)}:box=1:boxcolor=${tag === 'before' ? '0x8A1C1C' : '0x1C6B2A'}@0.85:boxborderw=5:x=6:y=6` : '';
-    parts.push(`[${i}:v:0]trim=end_frame=1,scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x101315,setsar=1,format=yuv420p${label}[c${i}]`);
+    parts.push(`[${i}:v:0]trim=end_frame=1,${views[tag] ?? ''}scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x101315,setsar=1,format=yuv420p${label}[c${i}]`);
     cells.push({ name: `[c${i}]`, x: k * w, y: tag === 'before' ? 0 : h });
   };
   cols.forEach((t, k) => tile(before, t.before, 'before', k));

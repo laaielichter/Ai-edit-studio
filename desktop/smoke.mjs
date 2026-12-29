@@ -23,7 +23,11 @@ const clips = [1, 2].map(n => {
   execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=30:d=6,hue=h=${n * 90}`, '-f', 'lavfi', '-i', `sine=f=${n * 220}:d=6`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file]);
   return file;
 });
-if (packaged && process.platform !== 'linux') check(ffmpeg === bundled, 'FFmpeg is inside the app');
+if (packaged && process.platform !== 'linux') {
+  check(ffmpeg === bundled, 'FFmpeg is inside the app');
+  const has = what => execFileSync(ffmpeg, ['-hide_banner', what], { encoding: 'utf8' });
+  check(/ libx264 /.test(has('-encoders')) && / libx265 /.test(has('-encoders')) && / drawtext /.test(has('-filters')) && / lut3d /.test(has('-filters')), 'FFmpeg can make H.264 and HDR, text and colour');
+}
 
 const app = await _electron.launch({ executablePath: program, args: [...(packaged ? [] : [HERE]), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...clips], env, timeout: 90_000 });
 try {

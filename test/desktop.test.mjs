@@ -12,7 +12,7 @@ test('every download link names an installer that the build makes and the releas
   assert.match(builder, /artifactName: AI-Edit-Studio-Mac-\$\{arch\}\.\$\{ext\}/);
   const made = ['AI-Edit-Studio-Windows.exe', 'AI-Edit-Studio-Mac-arm64.dmg', 'AI-Edit-Studio-Mac-x64.dmg'];
   for (const name of [...made, 'latest.yml']) assert.ok(release.includes(name), `release.yml does not check ${name}`);
-  assert.match(build, /arch: arm64/);
+  assert.match(build, /for arch in arm64 x64/);
   for (const page of ['README.md', 'INSTALL.md', 'docs/README.nl.md', 'docs/site/index.html']) {
     const links = [...(await read(page)).matchAll(/releases\/latest\/download\/([\w.-]+)/g)].map(m => m[1]);
     assert.deepEqual([...new Set(links)].sort(), [...made].sort(), page);

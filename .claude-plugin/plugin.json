@@ -1,7 +1,7 @@
 {
   "name": "ai-edit-studio",
   "version": "0.21.0",
-  "description": "Local-first video editor for agents, editors and creators: 72 editing tools (auto-edit, edit by text, captions, reframe, music, QC, publish packs) plus ready workflows for shorts, clips from long videos, talking heads and game trailers. Footage never leaves the computer.",
+  "description": "Local-first video editor for agents, editors and creators: 73 editing tools (auto-edit, edit by text, captions, reframe, music, QC, publish packs) plus ready workflows for shorts, clips from long videos, talking heads and game trailers. Footage never leaves the computer.",
   "author": { "name": "AI Edit Studio" },
   "keywords": ["video-editor", "video-editing", "ai-agents", "mcp", "ffmpeg", "color-grading", "effects", "captions", "shorts", "reels", "tiktok", "podcast", "trailer", "local-first"],
   "license": "MIT",

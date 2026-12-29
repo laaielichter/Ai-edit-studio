@@ -5,7 +5,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { DATA_ROOT, safeResolveWithin } from './paths.mjs';
-import { amountPath, colorFunction, cubeFile, gradeFunction, mapBox, normalizeGrade, trackedBox } from '../public/effects.js';
+import { amountPath, colorFunction, cubeFile, gradeFunction, mapBox, maskBoxAt, normalizeGrade, trackedBox } from '../public/effects.js';
 import { pathExpression, simplifyKeys } from './track.mjs';
 
 const LUT_VERSION = 1;
@@ -28,6 +28,8 @@ export async function withGrades(clips, effects) {
   };
 }
 
+/** The flat colours of the comic effect; an HDR export has them in a LUT (colourFile). */
+export const COMIC_COLOURS = "curves=all='0/0 0.12/0.05 0.2/0.3 0.38/0.36 0.46/0.6 0.66/0.66 0.74/0.88 1/1',eq=saturation=1.25";
 const n = v => Number(Number(v).toFixed(4));
 /** A pseudo-random number 0–1 that changes `rate` times a second, as an FFmpeg expression of time. */
 const jump = (time, rate, seed) => `mod(abs(sin(floor((${time})*${rate})*${n(12.9898 + seed * 7.13)}+${n(seed * 3.7)}))*43758.5453,1)`;
@@ -64,7 +66,7 @@ function layerFilter(e, { input, output, width: w, height: h, fps, duration, lev
     case 'pixelate': { const cell = Math.max(2, (6 + 90 * level) * u); return one(`scale=${Math.max(2, Math.round(w / cell))}:${Math.max(2, Math.round(h / cell))}:flags=area,scale=${w}:${h}:flags=neighbor`); }
     case 'comic': return [
       `[${input}]split=2[${prefix}e0][${prefix}e1]`, `[${prefix}e1]edgedetect=high=0.16:low=0.07,negate,format=gbrp[${prefix}e2]`,
-      `[${prefix}e0]format=gbrp,curves=all='0/0 0.12/0.05 0.2/0.3 0.38/0.36 0.46/0.6 0.66/0.66 0.74/0.88 1/1',eq=saturation=1.25,format=gbrp[${prefix}e3]`,
+      `[${prefix}e0]format=gbrp,${e.colourFile ? `lut3d=file='${filterPath(e.colourFile)}':interp=tetrahedral` : COMIC_COLOURS},format=gbrp[${prefix}e3]`,
       `[${prefix}e3][${prefix}e2]blend=all_mode=multiply,format=yuv420p[${output}]`];
     case 'trails': return one(`lagfun=decay=${n(0.8 + 0.18 * level)}`);
     case 'mirror': return [`[${input}]crop=${even(w / 2)}:${h}:0:0,split=2[${prefix}m0][${prefix}m1]`, `[${prefix}m1]hflip[${prefix}m2]`, `[${prefix}m0][${prefix}m2]hstack=inputs=2,scale=${w}:${h},setsar=1[${output}]`];
@@ -99,22 +101,26 @@ function shapeExpression(shape, feather, W, H) {
  */
 export function maskPieces(e, { clips, starts, base = 0, from: since, to: until, aspect, tracks, frameOf, refOf }) {
   const m = e.mask, out = [], same = Math.abs(aspect - 16 / 9) < 0.005;
-  const box = m.shape === 'polygon' ? { x: 0, y: 0, w: 1, h: 1 } : m, track = m.track ? tracks.find(k => k.id === m.track) : null;
+  const box = m.shape === 'polygon' ? { x: 0, y: 0, w: 1, h: 1 } : m, boxAt = t => (m.keys ? maskBoxAt(m, t, e.ease) : box), track = m.track ? tracks.find(k => k.id === m.track) : null;
+  // The moments a path is measured at: 12 per second while it moves, and just before a jump.
+  const moments = (from, to, steps) => [...new Set([...Array.from({ length: steps + 1 }, (_, k) => from + (to - from) * k / steps), ...(m.keys ?? []).flatMap(k => (e.ease === 'hold' ? [k[0] - 0.002, k[0]] : [k[0]])).filter(t => t > from && t < to)])].sort((a, b) => a - b);
+  const moving = (from, to) => Math.min(600, Math.max(2, Math.ceil((to - from) * 12)));
+  if (m.keys && same) return [{ from: since, to: until, path: simplifyKeys(moments(since, until, moving(since, until)).map(t => { const b = boxAt(t); return [t, b.x, b.y, b.w, b.h]; }), 0.0012) }];
   if (!m.track && same) return [{ from: since, to: until, path: [[since, box.x, box.y, box.w, box.h]] }];
   // A side of a rectangle or gradient that lies on the edge of the monitor lies on the edge of every other shape too.
-  const reach = b => {
-    if (!['rect', 'linear'].includes(m.shape)) return b;
-    const x0 = m.x <= 0.001 ? Math.min(0, b.x) : b.x, y0 = m.y <= 0.001 && m.shape === 'rect' ? Math.min(0, b.y) : b.y, x1 = m.x + m.w >= 0.999 ? Math.max(1, b.x + b.w) : b.x + b.w, y1 = m.y + m.h >= 0.999 ? Math.max(1, b.y + b.h) : b.y + b.h;
+  const reach = (b, m) => {
+    if (!['rect', 'linear'].includes(e.mask.shape)) return b;
+    const x0 = m.x <= 0.001 ? Math.min(0, b.x) : b.x, y0 = m.y <= 0.001 && e.mask.shape === 'rect' ? Math.min(0, b.y) : b.y, x1 = m.x + m.w >= 0.999 ? Math.max(1, b.x + b.w) : b.x + b.w, y1 = m.y + m.h >= 0.999 ? Math.max(1, b.y + b.h) : b.y + b.h;
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
   clips.forEach((clip, i) => {
     const t0 = base + starts[i], from = Math.max(since, t0), to = Math.min(until, t0 + clip.duration), speed = clip.speed || 1;
     if (to - from <= 0.001 || (m.track && track?.sourceIndex !== clip.sourceIndex)) return;
-    const steps = m.track ? Math.min(600, Math.max(2, Math.ceil((to - from) * 12))) : 8, path = []; let run = path;
+    const steps = m.track || m.keys ? moving(from, to) : 8; let run = [];
     const flush = () => { if (run.length > 1) out.push({ from: run[0][0], to: run.at(-1)[0], path: simplifyKeys(run, 0.0012) }); run = []; };
-    for (let k = 0; k <= steps; k++) {
-      const t = from + (to - from) * k / steps, p = Math.max(0, Math.min(1, (t - t0) / clip.duration)), second = clip.start + (t - t0) * speed;
-      const b = m.track ? trackedBox(m, track, clip, second, frameOf(clip, p)) : reach(mapBox(box, refOf(clip, p), frameOf(clip, p)));
+    for (const t of moments(from, to, steps)) {
+      const p = Math.max(0, Math.min(1, (t - t0) / clip.duration)), second = clip.start + (t - t0) * speed;
+      const b = m.track ? trackedBox(m, track, clip, second, frameOf(clip, p)) : reach(mapBox(boxAt(t), refOf(clip, p), frameOf(clip, p)), boxAt(t));
       if (!b) { flush(); continue; }
       run.push([t, b.x, b.y, b.w, b.h]);
     }

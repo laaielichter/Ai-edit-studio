@@ -22,7 +22,7 @@ Effects are layers over the edit. Nothing touches the original, every step is a 
    for a subject from `studio_track_subject {use:"follow"}`, `{color:"#2060c0"}` for one colour, `invert:true` for the rest.
 6. On the music: `{action:"preset", preset:"beat-punch", on:"beats", every:4}`. `on:"cuts"` or `times:[…]` works too. Hits on
    every beat tire the eye; every fourth beat or only the drop is stronger.
-7. Movement: `keys:[[second, amount], …]` on an effect, `keys:[[second, x, y, size, opacity], …]` on a picture-in-picture layer
+7. Movement: `keys:[[second, amount], …]` on an effect, `mask.keys:[[second, x, y, w, h], …]` on an ellipse or rectangle, `keys:[[second, x, y, size, opacity], …]` on a picture-in-picture layer
    (`update_overlay`), `volume:[[source second, 0–2], …]` on a shot.
 8. Check the strongest moment and one quiet moment, in 16:9 and with `previewFormat:"vertical"` when it is posted there. Then
    the quality gate.

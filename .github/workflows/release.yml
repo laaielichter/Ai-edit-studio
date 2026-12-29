@@ -8,6 +8,10 @@ name: Release
 on:
   push:
     branches: [main]
+  # Tries again by itself when GitHub had no machine for a build. It does nothing when the version is already released.
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
 # Two merges shortly after each other: the second waits, and then sees that the version is already released.
 concurrency:
   group: release
@@ -44,7 +48,7 @@ jobs:
   desktop:
     name: App
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/desktop.yml
   release:
     name: GitHub release

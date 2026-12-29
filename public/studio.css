@@ -408,6 +408,7 @@ button.tiny{padding:2px 6px;font-size:11px;min-height:0}
 .lane.effects,.fx-head-lane{display:none}.has-effects .lane.effects{display:block;height:26px}.has-effects .fx-head-lane{display:grid;height:26px}
 .fxblock{position:absolute;height:7px;border-radius:3px;background:#a9b8ff;color:transparent;font-size:0;cursor:pointer;opacity:.85}.fxblock:hover{opacity:1;box-shadow:0 0 0 1px #fff}
 .layer-more{display:grid;gap:8px}.layer-more .fx-when{grid-template-columns:repeat(3,1fr)}
+.source-item .meta .tag{font-size:10px;font-weight:600;padding:1px 5px;border-radius:4px;border:1px solid var(--edge)}
 
 /* Assistant: the chat in the Agent tab */
 .chat{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:7px;max-height:min(46vh,460px);overflow-y:auto;font-size:12.5px;line-height:1.5}

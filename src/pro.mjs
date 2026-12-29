@@ -388,9 +388,9 @@ export function estimateRender({ duration, formats, presets, history = [], previ
     if (id === 'stems') return { format: id, seconds: Math.round(duration * 0.25 + 4), bytes: Math.round(duration * 48000 * 6 * 4), note: 'WAV stems' };
     const p = preview ? { resolution: '1280x720', fps: 30 } : presets[id];
     const [width, height] = String(p.resolution).split('x').map(Number), fps = p.fps || 30;
-    const f = { width, height, fps };
+    const f = { width, height, fps }; // HDR: 10 bit and HEVC take about three times as long
     const bytes = p.maxBytes ? Math.min(p.maxBytes, Math.round(density * mp(f) * duration)) : Math.round(density * mp(f) * duration * (preview ? 0.45 : 1));
-    return { format: id, width, height, fps, seconds: Math.max(2, Math.round(rate * mp(f) * duration * heavy * (preview ? 0.5 : 1) + 2)), bytes };
+    return { format: id, width, height, fps, seconds: Math.max(2, Math.round(rate * mp(f) * duration * heavy * (p.hdr ? 3 : 1) * (preview ? 0.5 : 1) + 2)), bytes };
   });
   const seconds = rows.reduce((s, r) => s + r.seconds, 0), bytes = rows.reduce((s, r) => s + r.bytes, 0);
   return { duration: r3(duration), formats: rows, totalSeconds: seconds, totalBytes: bytes, diskNeededBytes: Math.round(bytes * 2.2 + 64 * 1024 * 1024),

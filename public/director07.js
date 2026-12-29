@@ -202,7 +202,8 @@ function wireRegionDrag() {
 }
 
 // ------------------------------------------------------------------ shot: sound & motion
-function renderShot() {
+export function renderShot() {
+  if (!ctx) return;
   const clip = ctx.state.clips.find(c => ctx.state.selection.has(c.id));
   const index = clip ? ctx.state.clips.indexOf(clip) : -1;
   const v = clip?.audioShift ?? 0;
@@ -211,6 +212,21 @@ function renderShot() {
   for (const id of ['shot-audioShift']) if ($(id)) $(id).disabled = !clip || index === 0 || ctx.busy();
   for (const id of ['shot-punch', 'shot-ramp']) if ($(id)) $(id).disabled = !clip || ctx.busy();
   if ($('shot-freeze')) $('shot-freeze').disabled = !ctx.state.clips.length || ctx.busy();
+  const nested = clip && ctx.sources()[clip.sourceIndex]?.nested;
+  $('nest-make').disabled = !clip || ctx.busy(); $('nest-open').hidden = $('nest-apart').hidden = !nested; $('nest-apart').disabled = ctx.busy();
+  $('nest-insert').disabled = !$('nest-from').value || ctx.busy();
+}
+
+// ------------------------------------------------------------------ an edit in an edit
+async function nestCall(body, label) {
+  const data = await serverCall('nest', body, { label });
+  if (data?.warnings?.length) ctx.toast(data.warnings.join(' '));
+  if (data) ctx.pollSoon();
+}
+async function fillNestList() {
+  const { projects } = await ctx.api('/api/studio/projects'), select = $('nest-from'), old = select.value;
+  select.replaceChildren(...[['', t('Choose a project…')], ...projects.filter(p => p.id !== ctx.state.project?.id && p.clipCount !== 0).map(p => [p.id, p.name])].map(([v, name]) => { const o = document.createElement('option'); o.value = v; o.textContent = name; return o; }));
+  select.value = [...select.options].some(o => o.value === old) ? old : ''; $('nest-insert').disabled = !select.value || ctx.busy();
 }
 
 // ------------------------------------------------------------------ QC on export cards
@@ -319,6 +335,12 @@ export function initDirector07(context) {
   };
   $('shot-ramp').onclick = () => { const id = selectedIds()[0]; if (id) ctx.edit([{ op: 'speed_ramp', clip: id, from: 1, to: 0.5, steps: 4 }], t('Speed ramp')); };
   $('shot-freeze').onclick = () => serverCall('freeze', { at: ctx.state.playhead, seconds: 1.5, zoomEnd: 1.12 }, { label: t('Freeze frame added') });
+  $('nest-make').onclick = () => nestCall({ action: 'nest', clips: selectedIds() }, t('Nesting…'));
+  $('nest-open').onclick = () => { const clip = ctx.state.clips.find(c => ctx.state.selection.has(c.id)), nested = clip && ctx.sources()[clip.sourceIndex]?.nested; if (nested) ctx.openProject(nested.projectId); };
+  $('nest-apart').onclick = () => nestCall({ action: 'unnest', clip: selectedIds()[0] }, t('Nested edit taken apart'));
+  $('nest-from').onfocus = () => fillNestList().catch(() => {}); $('nest-from').onchange = renderShot;
+  $('nest-insert').onclick = () => nestCall({ action: 'insert', from: $('nest-from').value, at: ctx.state.playhead }, t('Nesting…'));
+  fillNestList().catch(() => {});
   $('loudness-target').onchange = () => ctx.setOption('loudnessTarget', $('loudness-target').value === 'off' ? null : Number($('loudness-target').value), { commit: true });
   listen(); loadQueue();
 }

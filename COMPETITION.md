@@ -105,7 +105,7 @@ No other editor was installed or timed for it.
 
 | # | Problem | Seen at | In the studio |
 | --- | --- | --- | --- |
-| 57 | A long tool list fills the context | rivals with 85 to 205 tools (their READMEs) | 🟡 72 tools, 22k tokens; short list of 31 |
+| 57 | A long tool list fills the context | rivals with 85 to 205 tools (their READMEs) | 🟡 73 tools, 22k tokens; short list of 31 |
 | 58 | After a broken connection the agent does not know what is done | own test | ★ job status `interrupted` or `stopped`, and resume |
 
 ### Colour and effects (added 29 December 2026, for 0.19)
@@ -113,12 +113,21 @@ No other editor was installed or timed for it.
 | # | Problem | Seen at | In the studio |
 | --- | --- | --- | --- |
 | 59 | The new colour panel misses precise curves and sliders of the old one | Premiere 27 [20] | ★ curves, sliders, colour families and wheels, on a shot or on a layer |
-| 60 | The path of a mask does not move with keys | Premiere 27 [20] | 🟡★ a mask follows a tracked subject; a drawn shape has no keys of its own |
+| 60 | The path of a mask does not move with keys | Premiere 27 [20] | ★ a mask follows a tracked subject, and an ellipse or rectangle moves with keys of its own |
 | 61 | A tracked mask is lost on the way to the effects program | Premiere to After Effects [20] | ★ no second program: masks, effects and the edit are one timeline |
 | 62 | The assistant in the editor cannot key, trim or set levels, and does not hear the sound | Premiere [21] | ★ agents have the same tools as people, including these; measurements of the sound, not hearing |
 | 63 | Agents get at the editor later, or only in a preview | Premiere, local MCP announced for early 2027 [22] | ✅ MCP, HTTP and CLI now, for every kind of agent |
 | 64 | Automating the editor needs the paid version | Resolve 21.1 [23] | ✅ free, MIT |
 | 65 | An agent changes the look without having seen it | own test | ★ a dry run returns the picture; `studio_frame {at}` in about a second |
+
+### Nested edits and HDR (added 29 December 2026, for 0.20)
+
+| # | Problem | Seen at | In the studio |
+| --- | --- | --- | --- |
+| 66 | A nested sequence made for 16:9 is only cropped in a 9:16 version | own reasoning, not measured in other editors | ★ the shots inside are framed again for every format |
+| 67 | An agent that tidies up a part must work in the whole timeline | own test | ★ a nested edit is a project: another agent can work on it, with its own history |
+| 68 | HDR from a phone looks grey or is refused | own test (refused until 0.19) | ✅ HLG and PQ become SDR by themselves |
+| 69 | HDR export: white titles that blind, colours that shift from the SDR version | own test | ✅ 10-bit HLG; texts and SDR footage keep the look of the normal export; 🟡 no PQ out |
 
 ## Matrix
 
@@ -142,9 +151,9 @@ you rely on it. A `?` means: not found, not "no". No product in this table excep
 | Remotion, MoviePy | yes | see licence | no | no | no | code |
 | Kinocut | yes | yes | ? | ? | ? | MCP |
 | SynthCut | yes | yes (GPL) | ? | yes | OTIO | MCP |
-| **AI Edit Studio 0.19** | yes | yes (MIT) | yes | one subject, by pointing | OTIO, FCPXML, XML, EDL | MCP, HTTP, CLI |
+| **AI Edit Studio 0.20** | yes | yes (MIT) | yes | one subject, by pointing | OTIO, FCPXML, XML, EDL | MCP, HTTP, CLI |
 
-Where others clearly do more: colour grading with nodes, 10 bit and HDR (Resolve), nested timelines, automatic outlines of people,
+Where others clearly do more: colour grading with nodes, HDR10 and Dolby Vision out (Resolve), automatic outlines of people,
 thousands of plug-ins and 3D (Premiere, After Effects, Resolve, Final Cut), generated video (Runway), live collaboration (Resolve, Descript), recording (Descript),
 lossless cutting (LosslessCut), and years of use by many people. Rushcut was on the list too; nothing reliable was found.
 
