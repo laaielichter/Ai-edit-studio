@@ -84,7 +84,9 @@ test('stabilised HDR shots and nested edits with HDR footage keep 10 bit and the
     assert.ok(!project.warnings.some(w => /8 bit|SDR/.test(w)), project.warnings.join(' '));
     const at = crop => luma(['-ss', String(time), '-i', project.exports.at(-1).output, '-frames:v', '1', '-vf', `crop=${crop}`]);
     assert.ok(new Set(at('1400:2:300:700').subarray(0, 2800)).size > 35, `${what}: every step of the ramp is there`);
-    assert.ok(at('16:16:292:292')[40] > 860, `${what}: the highlight is brighter than white`);
+    // Anywhere in the picture: vid.stab crops and moves it differently in each FFmpeg version. White is 721; the rest of this scene stays under 600.
+    const bright = at('1920:1080:0:0').subarray(0, 1920 * 1080).filter(v => v > 860).length;
+    assert.ok(bright > 5000, `${what}: the highlight is brighter than white (${bright} pixels)`);
   }
 });
 
