@@ -122,6 +122,9 @@ function splitOutside(text, mark) {
 }
 const optionsOf = text => Object.fromEntries(splitOutside(text, ':').map(p => { const at = p.indexOf('='); return [p.slice(0, at), p.slice(at + 1)]; }));
 const bare = v => String(v).replace(/^'|'$/g, '');
+/** RGB → the 10-bit HLG picture, with the matrix said out loud: FFmpeg versions differ in what they take when it is not. */
+const TO_YUV = `scale=out_color_matrix=bt2020:out_range=tv,format=yuv420p10le,${HLG_TAGS}`;
+const RGB_WORK = new Set(['blend', 'rgbashift', 'curves', 'lut3d', 'colorbalance']);
 const DEEP = { yuv420p: 'yuv420p10le', yuva420p: 'yuva420p10le', gbrp: 'gbrp10le' };
 /**
  * The filter graph of the edit for an HDR export: the same graph, with every picture in 10 bit. FFmpeg's 8-bit filters
@@ -138,11 +141,13 @@ export function hdrGraph(graph, { width, height, fps }) {
     // The chain so far ends on a new pad, so a filter that needs more than one input can follow.
     const cut = () => { const pad = `hd${id++}`; lines.push(`${start}${done.length ? done.join(',') : 'null'}[${pad}]`); done = []; return pad; };
     const resume = () => { const pad = `hd${id++}`; start = `[${pad}]`; return pad; };
+    let name = '';
     for (const filter of chain) {
-      const at = filter.indexOf('='), name = (at < 0 ? filter : filter.slice(0, at)).split('@')[0], args = at < 0 ? '' : filter.slice(at + 1);
+      const before = name, at = filter.indexOf('='), args = at < 0 ? '' : filter.slice(at + 1);
+      name = (at < 0 ? filter : filter.slice(0, at)).split('@')[0];
       if (name === 'format' && DEEP[args]) {
         // Canvases and bars are drawn in RGB, so their colour goes to YUV the way HDR wants it.
-        if (/^color=/.test(body)) done.push('format=gbrap10le', `scale=out_color_matrix=bt2020:out_range=tv,format=${args === 'gbrp' ? 'yuv420p10le' : DEEP[args]}`, HLG_TAGS); else done.push(`format=${DEEP[args]}`);
+        if (/^color=/.test(body)) done.push('format=gbrap10le', `scale=out_color_matrix=bt2020:out_range=tv,format=${args === 'gbrp' ? 'yuv420p10le' : DEEP[args]}`, HLG_TAGS); else if (args === 'yuv420p' && RGB_WORK.has(before)) done.push(TO_YUV); else done.push(`format=${DEEP[args]}`);
         continue;
       }
       // A mask on a colour or on brightness is measured on the SDR picture, so it takes the same parts as in SDR.
@@ -161,7 +166,7 @@ export function hdrGraph(graph, { width, height, fps }) {
       if (name === 'vignette') {
         const k = id++, from = cut(), angle = bare(optionsOf(args).angle);
         lines.push(`color=c=black:s=${width}x${height}:r=${fps}:d=${(1 / fps).toFixed(5)},format=gray16le,geq=lum='65535*pow(cos((${angle})*hypot(X-W/2,Y-H/2)/hypot(W/2,H/2)),4)',setparams=range=pc,scale=in_range=pc:out_range=pc,format=gbrp10le,loop=loop=-1:size=1:start=0,setpts=N/(${fps}*TB)[hd${k}m]`);
-        lines.push(`[${from}]format=gbrp10le[hd${k}g]`, `[hd${k}g][hd${k}m]blend=all_mode=multiply:shortest=1,format=yuv420p10le,${HLG_TAGS}[${resume()}]`); continue;
+        lines.push(`[${from}]format=gbrp10le[hd${k}g]`, `[hd${k}g][hd${k}m]blend=all_mode=multiply:shortest=1,${TO_YUV}[${resume()}]`); continue;
       }
       if (name === 'zoompan') {
         // Scaled frame by frame and laid on a frame of twice the size: moves in half pixels, without steps.
@@ -172,8 +177,8 @@ export function hdrGraph(graph, { width, height, fps }) {
       }
       if (name === 'drawbox') {
         const o = optionsOf(args), from = cut(), k = id++, enable = args.match(/enable='[^']*'/)?.[0], c = hlgColor(o.color);
-        if (o.w === 'iw') lines.push(`[${from}]format=gbrp10le,${solid(c)},format=yuv420p10le,${HLG_TAGS}[${resume()}]`);
-        else lines.push(`[${from}]split=2[hd${k}a][hd${k}b]`, `[hd${k}b]crop=${o.w}:${o.h}:${o.x}:${o.y},format=gbrp10le,${solid(c)},format=yuv420p10le,${HLG_TAGS}[hd${k}s]`, `[hd${k}a][hd${k}s]overlay=x=${o.x}:y=${o.y}:format=yuv420p10${enable ? `:${enable}` : ''}[${resume()}]`);
+        if (o.w === 'iw') lines.push(`[${from}]format=gbrp10le,${solid(c)},${TO_YUV}[${resume()}]`);
+        else lines.push(`[${from}]split=2[hd${k}a][hd${k}b]`, `[hd${k}b]crop=${o.w}:${o.h}:${o.x}:${o.y},format=gbrp10le,${solid(c)},${TO_YUV}[hd${k}s]`, `[hd${k}a][hd${k}s]overlay=x=${o.x}:y=${o.y}:format=yuv420p10${enable ? `:${enable}` : ''}[${resume()}]`);
         continue;
       }
       if (name === 'overlay') { done.push(`${filter.replace(/:format=(gbrp|auto)\b/, '')}:format=yuv420p10`); continue; }

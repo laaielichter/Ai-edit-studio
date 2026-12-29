@@ -18,8 +18,8 @@
   - Ordinary footage, texts and logos have the brightness and colours of the normal export (white at 203 nits, BT.2408). Only the highlights
     of HDR footage are brighter. PQ footage is brought to HLG; above 1000 nits it stops.
   - `studio_check`, `studio_watch`, frames, comparisons and GIFs of an HDR export are read as a normal picture.
-  - Needs an FFmpeg with libx265 (`HDR_UNAVAILABLE` says so) and always uses the software encoder, so it takes longer. Stabilised shots
-    and nested edits go in as 8-bit pictures. Previews stay SDR.
+  - Needs an FFmpeg with libx265 (`HDR_UNAVAILABLE` says so) and always uses the software encoder, so it takes longer. Stabilised
+    HDR shots and nested edits go in as 8-bit pictures. Previews stay SDR.
 - **Moving masks**: `mask.keys: [[second, x, y, w, h], …]` for an ellipse or rectangle, and "Place at playhead" in the editor.
 - **Thumbnails, covers and stills** have the grade, effects and hidden areas of the edit.
 - Fixed: the buttons for punch-in zooms and the speed ramp stayed grey after selecting a shot, until the next change.

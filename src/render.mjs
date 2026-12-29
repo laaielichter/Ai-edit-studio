@@ -199,7 +199,8 @@ function sdrGraph(plan, {
     const speed = clip.speed ?? 1;
     if (stage !== 'clipaudio') {
     let videoInput = `${videoInputs[index]}:v:0`;
-    if (clip.hdr || hdr) { lines.push(`[${videoInput}]${hdr ? toHlg(clip.hdr, { still: isStill(clip.source) }) : fromHdr(clip.hdr)}null[sdr${index}]`); videoInput = `sdr${index}`; }
+    // In an HDR export an SDR shot gets its colour settings first, exactly as in the normal export, and is converted after them.
+    if (clip.hdr) { lines.push(`[${videoInput}]${(hdr ? toHlg : fromHdr)(clip.hdr)}null[sdr${index}]`); videoInput = `sdr${index}`; }
     if (cinematic) {
       // Feather a three-frame temporal blend over the instrument area only.
       // The source-time cutoff excludes the exterior camera at the end.
@@ -220,7 +221,7 @@ function sdrGraph(plan, {
     }
     const lutOf = file => `lut3d=file='${filterPath(file)}':interp=tetrahedral`;
     const color = clip.colourFile ? [colorFilter({ denoise: clip.denoise }), lutOf(clip.colourFile), colorFilter({ sharpen: clip.sharpen })].filter(Boolean).join(',') : colorFilter(clip, { legacyTemperature });
-    lines.push('[' + videoInput + ']setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (color ? ',' + color : '') + (clip.gradeFile ? `,${lutOf(clip.gradeFile)}` : '') + '[timed' + index + ']');
+    lines.push('[' + videoInput + ']setpts=(PTS-STARTPTS)/' + speed + (transform.mirror ? ',hflip' : '') + (color ? ',' + color : '') + (clip.gradeFile ? `,${lutOf(clip.gradeFile)}` : '') + (hdr && !clip.hdr ? `,${toHlg(null, { still: isStill(clip.source) })}null` : '') + '[timed' + index + ']');
     videoInput = 'timed' + index;
     // Insets: parts of the same picture (face cam, map, score) that an upright frame shows a second time.
     const pinned = height > width * 1.1 && !clip.nestedFit ? insets.filter(g => g.sourceIndex === undefined || g.sourceIndex === clip.sourceIndex) : [];
@@ -722,7 +723,7 @@ export async function renderTrailer(plan, {
   const caps = ffmpegInfo.capabilities;
   if (hdr) {
     if (caps.libx265 === false || caps.lut3d === false) throw new StudioError('HDR_UNAVAILABLE', `An HDR export needs an FFmpeg build with libx265 (10 bit) and lut3d. ${ffmpegInstallHint()}`);
-    if (plan.clips.some(c => c.stabilize > 0)) warnings.push('Stabilised shots are worked out in 8 bit in an HDR export: skies can show faint steps.');
+    if (plan.clips.some(c => c.hdr && c.stabilize > 0)) warnings.push('Stabilised HDR shots are worked out in 8 bit in an HDR export: skies can show faint steps.');
   }
   let lutFile = null;
   if (lut) {
@@ -742,7 +743,7 @@ export async function renderTrailer(plan, {
     if (caps.lut3d === false && (graded.clips.some(c => c.gradeFile) || graded.effects.some(e => e.lutFile))) warnings.push('This FFmpeg build has no lut3d filter; colour grades were skipped.');
     if (hdr) {
       // The same grades, made for the HDR picture: up to white they do what they do in SDR.
-      graded.clips = graded.clips.map(c => (c.gradeFile ? { ...c, gradeFile: hlgLut(c.gradeFile) } : c));
+      graded.clips = graded.clips.map(c => (c.hdr && c.gradeFile ? { ...c, gradeFile: hlgLut(c.gradeFile) } : c));
       graded.effects = graded.effects.map(e => (e.lutFile ? { ...e, lutFile: hlgLut(e.lutFile, { highlights: ['grade', 'bw'].includes(e.type) }) } : e));
     }
     const usable = caps.lut3d !== false;
@@ -753,7 +754,7 @@ export async function renderTrailer(plan, {
     // Colour settings and looks were made on the SDR picture: here they come from a LUT that gives the same colours.
     const run = a => runProcess(tools.ffmpeg, a, { timeoutMs: 60_000 }), settings = ({ brightness, contrast, saturation, temperature }) => colorFilter({ brightness, contrast, saturation, temperature }, { legacyTemperature });
     const clips = [];
-    for (const c of plan.clips) { const chain = settings(c); clips.push(chain ? { ...c, colourFile: await hlgFilterLut(chain, run) } : c); }
+    for (const c of plan.clips) { const chain = c.hdr ? settings(c) : ''; clips.push(chain ? { ...c, colourFile: await hlgFilterLut(chain, run) } : c); }
     plan = { ...plan, clips };
     for (const e of layers) if (e.type === 'comic') e.colourFile = await hlgFilterLut(`format=gbrp,${COMIC_COLOURS}`, run);
     if (vertical) dimFile = await hlgFilterLut('eq=brightness=-0.15', run);
