@@ -208,7 +208,8 @@ app.on('will-quit', event => { if (!engine) return; event.preventDefault(); void
 void app.whenReady().then(async () => {
   nl = (app.getPreferredSystemLanguages()[0] ?? app.getLocale()).toLowerCase().startsWith('nl');
   t = translator(nl ? 'nl' : 'en');
-  session.defaultSession.setSpellCheckerEnabled(false); // it would fetch a dictionary from Google
+  if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([]); // or it fetches a dictionary from Google
+  session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setPermissionRequestHandler((contents, permission, allow) => allow(contents === win?.webContents && ['fullscreen', 'clipboard-sanitized-write'].includes(permission)));
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ t, mac: process.platform === 'darwin', send, actions })));
   // Opened from the disk image or Downloads, macOS runs a hidden copy whose place changes; agents could not find it again.
