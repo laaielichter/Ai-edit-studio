@@ -6,8 +6,8 @@
 - It only reads the files you choose and never changes or deletes originals. Projects and renders live in the data
   folder you picked during installation.
 - **Network use happens only when you ask for it:** the optional speech setup downloads whisper.cpp (GitHub) and a
-  model (Hugging Face); optional online music generation sends only your text prompt and the length to ElevenLabs,
-  with your own key (stored locally in the data folder, or read from `ELEVENLABS_API_KEY`).
+  model (Hugging Face). No paid service is used and no key is asked for. A key that you saved for ElevenLabs before
+  that was taken out is still in `settings/music-providers.json` in the data folder; you can delete that file.
 - **The Windows and Mac app** asks GitHub for the newest version when it starts, and on Windows downloads it. GitHub sees your IP
   address, as with any download. Turn it off in the Help menu.
 - **The assistant** in the editor does nothing until you choose who helps. With Ollama, LM Studio or your own server at home everything

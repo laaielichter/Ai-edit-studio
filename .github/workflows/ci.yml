@@ -1,4 +1,4 @@
-# Tests on real Windows, macOS and Linux machines: unit tests, then the full buyer flow from the release zip
+# Tests on real Windows, macOS and Linux machines: unit tests, then the full user flow from the release zip
 # (installer → agent connection → auto-edit + render → render QC → uninstall). See tools/e2e-release.mjs.
 name: CI
 on:
@@ -29,7 +29,7 @@ jobs:
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
-      - name: Install FFmpeg (macOS) — the complete, keg-only build buyers are told to install
+      - name: Install FFmpeg (macOS) — the complete, keg-only build users are told to install
         if: runner.os == 'macOS'
         run: brew install ffmpeg-full
       - name: Install FFmpeg (Linux)

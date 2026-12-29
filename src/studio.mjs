@@ -16,6 +16,7 @@ import { applyOperations, brokenProtection, protectionError, coreClips, diffEdit
 import { amountPath, newEffectId, normalizeGrade, presetEffects, resolveEffects } from '../public/effects.js';
 import { gradeLut } from './effects.mjs';
 import { fromHdr, hdrKind, refuseUnreadableHdr, viewHdr } from './hdr.mjs';
+import { JPEG, WEBP, safeChain, sourceTo709 } from './matrix.mjs';
 import { MAX_NEST_DEPTH, nestSize, nestedWords, pointsAtPicture, shotRange, splitForNest, unpackNest } from './nest.mjs';
 import { EFFECT_GUIDE } from './effect-guide.mjs';
 import { analyzeMusicFile, timelineBeats } from './beats.mjs';
@@ -51,7 +52,7 @@ import { normalizeTexts } from '../public/edit-ops.js';
 import { normalizeCaptions } from '../public/captions.js';
 import { findRetakes, CENSOR_LISTS, censorSet, findCensorRanges, maskWord, timelineRanges, normalizeRegions, sourceAspect, sceneShots, shipCheck, PLATFORM_SPECS, gradeOf, estimateRender, storyVariables, fillStory, localizeCaptions } from './pro.mjs';
 import { mapCaptions } from '../public/captions.js';
-import { composeToFile, styleList, MOODS, MUSIC_ENGINE_VERSION, providerStatus, saveProviderKey, providerPrompt, elevenLabsCompose } from './music/index.mjs';
+import { composeToFile, styleList, MOODS, MUSIC_ENGINE_VERSION } from './music/index.mjs';
 
 /** Project change events for live clients (SSE) and long-polling agents (studio_wait). */
 export const studioEvents = new EventEmitter();
@@ -180,6 +181,8 @@ async function checkedOptions(value) {
   if (opts.lut) opts.lut = (await checkedFile(opts.lut, ['.cube'], 64 * 1024 ** 2)).file;
   return opts;
 }
+/** Filters that show a source as the edit does: HDR converted, every colour matrix as BT.709; ends in a comma, or ''. */
+const sdrView = source => fromHdr(source?.hdr) || sourceTo709(source);
 /** A checked local file → a source record (read only: the file is linked, never copied or changed). */
 async function linkSource(file) {
   if (isStillFile(file.file) && file.size > 64 * 1024 ** 2) throw new StudioError('INVALID_MEDIA', 'An image may be at most 64 MiB.');
@@ -375,7 +378,7 @@ async function analyzeSources(project) {
       await fs.access(target);
     } catch {
       await runProcess(tools.ffmpeg, ['-hide_banner', '-nostdin', '-n', ...(project.sources[i].still ? [] : ['-ss', String(Math.min(5, project.sources[i].duration / 3))]),
-        '-protocol_whitelist', 'file,pipe', '-threads', '2', '-i', project.sources[i].file, '-frames:v', '1', '-vf', `${fromHdr(project.sources[i].hdr)}scale=640:-2`, target], { timeoutMs: 60000 });
+        '-protocol_whitelist', 'file,pipe', '-threads', '2', '-i', project.sources[i].file, '-frames:v', '1', '-vf', `${sdrView(project.sources[i])}scale=640:-2${JPEG}`, target], { timeoutMs: 60000 });
     }
   }
   // Timeline filmstrips, so the editor shows real frames immediately.
@@ -460,7 +463,7 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     const format = formats[i];
     if (format === 'stems') {
       current.message = `Rendering audio stems (${i + 1}/${formats.length})`;
-      const stems = await renderStems(plan, { jobRoot: path.join(jobRoot, 'stems-job'), ...options, overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: current.sources[o.sourceIndex]?.file, hdr: current.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(current.sources[o.sourceIndex]?.hasAudio) })),
+      const stems = await renderStems(plan, { jobRoot: path.join(jobRoot, 'stems-job'), ...options, overlayClips: await overlayFiles(current, options),
         onProgress(event) { current.progress = Math.round((i + (event.progress ?? 0)) / formats.length * 100); } });
       const item = { id: randomUUID(), runId, revision: current.revision, format: 'stems', name: 'Audio stems (WAV)', output: stems.output, files: stems.files, duration: stems.duration, bytes: stems.files.reduce((a, f) => a + f.bytes, 0), createdAt: new Date().toISOString() };
       current.exports.push(item); results.push(item); await persist(current);
@@ -469,9 +472,10 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     const preset = preview ? { resolution: PREVIEW_SIZES[previewFormat] ?? '1280x720', fps: 30, vertical: previewFormat !== 'landscape' } : EXPORT_PRESETS[format];
     current.message = `Rendering ${override?.label ?? (preview ? 'preview' : preset.name)} (${i + 1}/${formats.length})`;
     const renderStarted = Date.now();
-    const rendered = await renderTrailer(await fitNests(current, plan, options, preset), {
-            jobRoot, output: path.join(jobRoot, `${format}.mp4`), ...preset, ...options, chapters: override ? 'off' : options.chapters, ...(brand ? brandRenderOptions(brand, options) : {}),
-      overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: current.sources[o.sourceIndex]?.file, hdr: current.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(current.sources[o.sourceIndex]?.hasAudio) })),
+    const nested = event => { current.progress = Math.round((i + 0.4 * (event.progress ?? 0)) / formats.length * 100); };
+    const rendered = await renderTrailer(await fitNests(current, plan, options, preset, nested), {
+      jobRoot, output: path.join(jobRoot, `${format}.mp4`), ...preset, ...options, chapters: override ? 'off' : options.chapters, ...(brand ? brandRenderOptions(brand, options) : {}),
+      overlayClips: await overlayFiles(current, options, Boolean(preset.hdr), nested),
       segmented: options.segmentedRender ?? 'auto', cacheDir: path.join(folder(id), 'render-cache'),
       preview, software: process.env.GAME_TRAILER_STUDIO_SOFTWARE === '1',
       onProgress(event) { current.progress = Math.round((i + (event.progress ?? 0)) / formats.length * 100); },
@@ -484,7 +488,6 @@ async function renderFormats(current, formats, preview, previewFormat = 'landsca
     { // a sample for studio_estimate: how long this computer needs per megapixel-second
       if (rendered.width && rendered.height && rendered.duration > 0 && !rendered.segments?.reused && !rendered.hdr) await recordRenderSample({ width: rendered.width, height: rendered.height, fps: Math.round(rendered.fps) || 30, duration: rendered.duration, renderSeconds: item.renderSeconds, bytes: info.size, format: preview ? 'preview' : format, at: item.createdAt });
     }
-    if (preset.hdr && nests.length) rendered.warnings.push('Nested edits are in the HDR export as normal (SDR) pictures.');
     current.exports.push(item); results.push(item);
     current.warnings.push(...rendered.warnings);
     await persist(current);
@@ -559,11 +562,11 @@ async function editFrame(project, request = {}) {
       const shaped = await fitNests(project, { ...plan, clips: plan.clips.map(c => ({ ...c, sourceAspect: sourceAspect(project.sources[c.sourceIndex]) })) }, options, { resolution: `${w}x${h}`, render: false }, null, warnings);
       for (const n of await nestView(project)) if (n.state === 'changed' && plan.clips.some(c => c.sourceIndex === n.sourceIndex)) warnings.push(`The nested edit "${n.name}" has changed since; this frame shows its last render. studio_nest {action:"update"} or a render brings it up to date.`);
       const rendered = await renderTrailer(shaped, { jobRoot: work, output: path.join(work, 'frame.mp4'), resolution: `${Math.round(w * k / 2) * 2}x${Math.round(h * k / 2) * 2}`, fps: 30, vertical: format !== 'landscape', ...options, chapters: 'off', progressBar: 'off', ...(brand ? { ...brandRenderOptions(brand, options), intro: null, outro: null } : {}),
-        overlayClips: options.overlays.map(x => ({ ...x, file: project.sources[x.sourceIndex]?.file, hdr: project.sources[x.sourceIndex]?.hdr, hasAudio: false })), segmented: false, preview: !large, software: true });
+        overlayClips: options.overlays.map(x => ({ ...x, file: project.sources[x.sourceIndex]?.file, hdr: project.sources[x.sourceIndex]?.hdr, matrix: project.sources[x.sourceIndex]?.video?.colorSpace, hasAudio: false })), segmented: false, preview: !large, software: true });
       warnings.push(...rendered.warnings);
       // Whole frames: the picture that is on screen at `at`.
       const second = Math.max(0, Math.min(rendered.duration - 0.05, Math.floor((at - span.from) * 30 + 0.06) / 30));
-      await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-n', '-ss', second.toFixed(3), '-i', rendered.output, '-frames:v', '1', '-vf', large ? 'null' : 'scale=960:960:force_original_aspect_ratio=decrease', '-q:v', large ? '2' : '4', temporary], { timeoutMs: 60000 });
+      await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-n', '-ss', second.toFixed(3), '-i', rendered.output, '-frames:v', '1', '-vf', `${large ? 'null' : 'scale=960:960:force_original_aspect_ratio=decrease'}${JPEG}`, '-q:v', large ? '2' : '4', temporary], { timeoutMs: 60000 });
       await fs.rename(temporary, output);
     } finally { await fs.rm(work, { recursive: true, force: true }).catch(() => {}); await fs.rm(temporary, { force: true }).catch(() => {}); }
   }
@@ -611,7 +614,7 @@ export async function previewFrame(id, request = {}) {
     const temporary = path.join(base, `${randomUUID()}.partial.jpg`);
     try {
       await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-n', ...(source.still ? [] : ['-ss', pictureSeek(time)]), '-protocol_whitelist', 'file,pipe', '-threads', '2', '-i', source.file,
-        '-frames:v', '1', '-vf', `${(rendered ? viewHdr : fromHdr)(source.hdr)}${large ? 'scale=1920:1920' : 'scale=960:960'}:force_original_aspect_ratio=decrease`, '-q:v', large ? '2' : '4', temporary], { timeoutMs: 60000 });
+        '-frames:v', '1', '-vf', `${rendered ? viewHdr(source.hdr) : sdrView(source)}${large ? 'scale=1920:1920' : 'scale=960:960'}:force_original_aspect_ratio=decrease${JPEG}`, '-q:v', large ? '2' : '4', temporary], { timeoutMs: 60000 });
       try { await fs.link(temporary, output); } catch (e) { if (e.code !== 'EEXIST') throw e; }
     } finally { await fs.rm(temporary, { force: true }).catch(() => {}); }
   }
@@ -1004,7 +1007,7 @@ export async function storyboard(id, request = {}) {
     let rows = layout(project.plan.clips).filter(r => (!Number.isFinite(a) || r.timelineEnd > a) && (!Number.isFinite(b) || r.timelineStart < b));
     // At most 48 tiles: long edits are sampled evenly; ask for a from/to range to see every shot.
     if (rows.length > 48) rows = Array.from({ length: 48 }, (_, k) => rows[Math.floor(k * rows.length / 48)]);
-    tiles = rows.map(r => ({ file: r.source, hdr: r.hdr, time: r.start + (r.end - r.start) / 2, label: `${r.index + 1}  ${r.timelineStart.toFixed(1)}s` }));
+    tiles = rows.map(r => ({ file: r.source, view: sdrView(project.sources[r.sourceIndex]), time: r.start + (r.end - r.start) / 2, label: `${r.index + 1}  ${r.timelineStart.toFixed(1)}s` }));
     if (!tiles.length) throw new StudioError('INVALID_FRAME', 'No shots in that range.');
   }
   const columns = exported && exported.height > exported.width ? Math.min(8, tiles.length) : tiles.length <= 4 ? 2 : tiles.length <= 9 ? 3 : tiles.length <= 16 ? 4 : tiles.length <= 30 ? 6 : 8;
@@ -1028,16 +1031,17 @@ export async function storyboard(id, request = {}) {
     tiles.forEach((tile, i) => {
       args.push(...(isStillFile(tile.file) ? [] : ['-ss', pictureSeek(tile.time)]), '-protocol_whitelist', 'file,pipe', '-threads', '1', '-i', tile.file);
       const label = info.capabilities?.drawtext ? `,drawtext=text='${tile.label.replace(/[^0-9a-z .s]/gi, '')}':fontcolor=white:fontsize=${Math.round(h / 8)}:box=1:boxcolor=black@0.6:boxborderw=6:x=8:y=8` : '';
-      parts.push(`[${i}:v:0]trim=end_frame=1,${tile.view ?? fromHdr(tile.hdr)}scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x101315,setsar=1,format=yuv420p${label}[t${i}]`);
+      parts.push(`[${i}:v:0]trim=end_frame=1,${tile.view ?? ''}scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x101315,setsar=1,format=yuv420p${label}[t${i}]`);
     });
     const filler = rows * columns - tiles.length;
     for (let i = 0; i < filler; i++) parts.push(`color=c=0x101315:s=${w}x${h}:d=1,trim=end_frame=1,format=yuv420p[f${i}]`);
     const inputs = [...tiles.map((_, i) => `[t${i}]`), ...Array.from({ length: filler }, (_, i) => `[f${i}]`)];
     const layoutSpec = inputs.map((_, i) => `${(i % columns) * w}_${Math.floor(i / columns) * h}`).join('|');
     parts.push(inputs.length === 1 ? `${inputs[0]}null[out]` : `${inputs.join('')}xstack=inputs=${inputs.length}:layout=${layoutSpec}[out]`);
+    parts.push(`[out]null${JPEG}[sheet]`);
     const temporary = path.join(base, `${randomUUID()}.partial.jpg`);
     try {
-      await runProcess(tools.ffmpeg, [...args, '-filter_complex', parts.join(';'), '-map', '[out]', '-frames:v', '1', '-q:v', '4', temporary], { timeoutMs: 120000 });
+      await runProcess(tools.ffmpeg, [...args, '-filter_complex', parts.join(';'), '-map', '[sheet]', '-frames:v', '1', '-q:v', '4', temporary], { timeoutMs: 120000 });
       try { await fs.link(temporary, output); } catch (e) { if (e.code !== 'EEXIST') throw e; }
     } finally { await fs.rm(temporary, { force: true }).catch(() => {}); }
   }
@@ -1062,7 +1066,7 @@ async function filmstripFile(project, index) {
       const input = source.still ? ['-loop', '1', '-framerate', '1', '-t', String(spec.count), '-i', source.file] : [...fast, '-protocol_whitelist', 'file,pipe', '-threads', '2', '-i', source.file];
       try {
         await runProcess(tools.ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-n', ...(source.still ? ['-protocol_whitelist', 'file,pipe'] : []), ...input,
-          '-vf', `${source.still ? 'fps=1' : `fps=1/${spec.interval}`},${fromHdr(source.hdr)}scale=${spec.width}:${spec.height}:force_original_aspect_ratio=decrease,pad=${spec.width}:${spec.height}:(ow-iw)/2:(oh-ih)/2:color=0x101315,tile=${spec.count}x1`,
+          '-vf', `${source.still ? 'fps=1' : `fps=1/${spec.interval}`},${sdrView(source)}scale=${spec.width}:${spec.height}:force_original_aspect_ratio=decrease,pad=${spec.width}:${spec.height}:(ow-iw)/2:(oh-ih)/2:color=0x101315,tile=${spec.count}x1${JPEG}`,
           '-frames:v', '1', '-q:v', '6', temporary], { timeoutMs: 10 * 60_000 });
         try { await fs.link(temporary, target); } catch (e) { if (e.code !== 'EEXIST') throw e; }
       } finally { await fs.rm(temporary, { force: true }).catch(() => {}); }
@@ -1703,7 +1707,7 @@ export async function freezeFrame(id, request = {}) {
   if (source.still) throw new StudioError('INVALID_ARGUMENTS', 'This shot is already a still image.');
   await validateSourceState(project);
   const file = path.join(folder(id), `freeze-${Date.now().toString(36)}.png`);
-  await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-n', '-ss', pictureSeek(hit.sourceTime), '-protocol_whitelist', 'file,pipe', '-i', source.file, ...(source.hdr ? ['-vf', `${fromHdr(source.hdr)}null`] : []), '-frames:v', '1', file], { timeoutMs: 60000 });
+  await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-n', '-ss', pictureSeek(hit.sourceTime), '-protocol_whitelist', 'file,pipe', '-i', source.file, '-vf', `${sdrView(source)}scale=in_color_matrix=bt709,format=rgb24`, '-frames:v', '1', file], { timeoutMs: 60000 });
   const info = await probeStill(file, findFfmpegTools(), STILL_SECONDS);
   const stat = await fs.stat(file);
   project.sources.push({ ...info, file, size: stat.size, mtimeMs: stat.mtimeMs, name: `Freeze ${formatClock(at)}`, hasAudio: false, still: true, motion: [], audio: [], scenes: [], black: [] });
@@ -1744,11 +1748,11 @@ async function nestReaches(project, id) {
   return false;
 }
 /** Render a nested edit at one size, or give the render that is still right. `render: false` only looks. */
-async function nestFile(project, { resolution = '1920x1080', vertical = false, fill = false, render = true, onProgress } = {}) {
+async function nestFile(project, { resolution = '1920x1080', vertical = false, fill = false, hdr = false, render = true, onProgress } = {}) {
   if (render) await refreshNests(project, { onProgress });
   // A picture of this moment: the nested edit may be changed by someone else while it renders.
   const child = { ...project, sources: project.sources.map(s => ({ ...s })) };
-  const signature = await nestSignature(child), file = path.join(nestedFolder(child.id), `${signature}-${resolution}.mp4`);
+  const signature = await nestSignature(child), file = path.join(nestedFolder(child.id), `${signature}-${resolution}${hdr ? '-hdr' : ''}.mp4`);
   if (fsSync.existsSync(file)) return { file, signature };
   if (!render) return null;
   await ensureDataRoot(1024 ** 3);
@@ -1756,14 +1760,34 @@ async function nestFile(project, { resolution = '1920x1080', vertical = false, f
   try {
     let plan = validateClips(child.plan.clips, child.sources);
     plan = (await withoutEcho(child, await withStabilization(child, plan), options)).plan;
-    plan = await fitNests(child, { ...plan, clips: plan.clips.map(c => ({ ...c, sourceAspect: sourceAspect(child.sources[c.sourceIndex]) })) }, options, { resolution, vertical, fill }, onProgress);
+    plan = await fitNests(child, { ...plan, clips: plan.clips.map(c => ({ ...c, sourceAspect: sourceAspect(child.sources[c.sourceIndex]) })) }, options, { resolution, vertical, fill, hdr }, onProgress);
     const brand = options.brand ? await readBrandSnapshot(options.brand) : null;
-    const rendered = await renderTrailer(plan, { jobRoot, output: path.join(jobRoot, 'nested.mp4'), resolution, vertical, fill, fps: child.sources.some(s => !s.still && s.video?.fps > 30.5) ? 60 : 30,
+    const rendered = await renderTrailer(plan, { jobRoot, output: path.join(jobRoot, 'nested.mp4'), resolution, vertical, fill, hdr, fps: child.sources.some(s => !s.still && s.video?.fps > 30.5) ? 60 : 30,
       ...options, ...(brand ? brandRenderOptions(brand, options) : {}), segmented: options.segmentedRender ?? 'auto', cacheDir: path.join(folder(child.id), 'render-cache'), software: process.env.GAME_TRAILER_STUDIO_SOFTWARE === '1',
-      overlayClips: (options.overlays ?? []).map(o => ({ ...o, file: child.sources[o.sourceIndex]?.file, hdr: child.sources[o.sourceIndex]?.hdr, hasAudio: Boolean(child.sources[o.sourceIndex]?.hasAudio) })), onProgress });
+      overlayClips: await overlayFiles(child, options, hdr, onProgress), onProgress });
     await fs.rename(rendered.output, file);
   } finally { await fs.rm(jobRoot, { recursive: true, force: true }).catch(() => {}); }
   return { file, signature };
+}
+/** Is there HDR footage in this edit, or in an edit nested in it? Only then a nested edit has more to give an HDR export than its normal render. */
+async function hasHdrInside(project) {
+  const used = new Set([...(project.plan?.clips ?? []), ...(project.options.overlays ?? [])].map(c => c.sourceIndex));
+  for (const [i, s] of project.sources.entries()) if (used.has(i)) {
+    if (s.hdr) return true;
+    const inner = s.nested ? await nestedProject(s) : null;
+    if (inner?.plan && await hasHdrInside(inner)) return true;
+  }
+  return false;
+}
+/** The files of the overlays. In an HDR export an edit nested as an overlay is an HDR picture too. */
+async function overlayFiles(project, options, hdr = false, onProgress) {
+  const out = [];
+  for (const o of options.overlays ?? []) {
+    const source = project.sources[o.sourceIndex], child = hdr && source?.nested ? await nestedProject(source) : null;
+    const deep = child?.plan && await hasHdrInside(child) ? await nestFile(child, { hdr: true, onProgress }) : null;
+    out.push({ ...o, file: deep?.file ?? source?.file, hdr: deep ? 'hlg' : source?.hdr, matrix: source?.video?.colorSpace, hasAudio: Boolean(source?.hasAudio) });
+  }
+  return out;
 }
 /** A project as a source record of the edit around it. */
 async function nestSource(child, onProgress) {
@@ -1804,16 +1828,20 @@ async function refreshNests(project, { check = true, only, onProgress } = {}) {
 /**
  * Every format gets the nested edit in its own shape: a 9:16 render shows the 9:16 framing of the shots inside, not a
  * crop of a widescreen picture. Only where nothing on the timeline points at a place in the picture (regions, masks).
+ * An HDR export gets the nested edit in HDR, if there is HDR footage in it.
  */
-async function fitNests(project, plan, options, { resolution, vertical = false, fill = false, render = true }, onProgress, warnings = []) {
+async function fitNests(project, plan, options, { resolution, vertical = false, fill = false, hdr = false, render = true }, onProgress, warnings = []) {
   const [w, h] = resolution.split('x').map(Number), size = nestSize(w, h);
   const out = [];
   for (const c of plan.clips) {
     const source = project.sources[c.sourceIndex], base = { ...c, source: source.nested ? source.file : c.source };
-    if (!source.nested || size === '1920x1080' || c.stabilize > 0 || pointsAtPicture(options)) { out.push(base); continue; }
-    const child = await nestedProject(source);
-    if (!child?.plan) { out.push(base); continue; }
-    const fitted = await nestFile(child, { resolution: size, vertical, fill, render, onProgress });
+    const asIs = size === '1920x1080' || c.stabilize > 0 || pointsAtPicture(options);
+    if (!source.nested || (asIs && !hdr)) { out.push(base); continue; }
+    const child = await nestedProject(source), deep = hdr && Boolean(child?.plan) && await hasHdrInside(child);
+    if (!child?.plan || (asIs && !deep)) { out.push(base); continue; }
+    if (deep) base.hdr = 'hlg';
+    if (asIs) { out.push({ ...base, source: (await nestFile(child, { hdr: true, onProgress })).file }); continue; }
+    const fitted = await nestFile(child, { resolution: size, vertical, fill, hdr: deep, render, onProgress });
     if (!fitted) { warnings.push(`The nested edit "${child.name}" is shown cropped here; a render in this shape frames the shots inside it by themselves.`); out.push(base); continue; }
     out.push({ ...base, source: fitted.file, sourceAspect: w / h, nestedFit: true });
   }
@@ -2359,7 +2387,7 @@ export async function proxiesProject(id, request = {}) {
       const s = p.sources[i], out = path.join(dir, `source-${i}-${height}.mp4`), partial = `${out}.${randomUUID()}.partial.mp4`;
       p.message = `Proxy ${k + 1}/${which.length}: ${s.name}`;
       await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-y', '-protocol_whitelist', 'file,pipe', '-i', s.file, '-map', '0:v:0', '-map', '0:a:0?',
-        '-vf', `${fromHdr(s.hdr)}scale=-2:${height}:flags=bilinear,format=yuv420p`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-g', '15', '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart', '-progress', 'pipe:1', partial],
+        '-vf', `${sdrView(s)}scale=-2:${height}:flags=bilinear,format=yuv420p`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-g', '15', '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart', '-progress', 'pipe:1', partial],
       { timeoutMs: 6 * 60 * 60_000, onLine(line) { const m = String(line).match(/^out_time_(?:ms|us)=(\d+)/); if (m) p.progress = Math.round(100 * (k + Math.min(1, Number(m[1]) / 1e6 / s.duration)) / which.length); } });
       await fs.rename(partial, out);
       s.proxy = { file: out, height, bytes: (await fs.stat(out)).size, createdAt: new Date().toISOString() };
@@ -2434,7 +2462,7 @@ export async function lutProject(id, request = {}) {
   const dir = path.join(folder(id), 'agent-frames'); await fs.mkdir(dir, { recursive: true });
   const out = path.join(dir, `lut-${createHash('sha1').update(`${lut.file}|${hit.sourceIndex}|${hit.sourceTime}|${strength}`).digest('hex').slice(0, 12)}.jpg`);
   if (!fsSync.existsSync(out)) {
-    const graph = `[0:v]${fromHdr(src.hdr)}scale=640:-2,format=yuv420p,split=3[a][b][o];[b]lut3d=file='${filterPath(lut.file)}'[c];[c][a]blend=all_mode=normal:all_opacity=${strength.toFixed(3)}[d];[o][d]hstack[out]`;
+    const graph = `[0:v]${sdrView(src)}scale=640:-2,format=yuv420p,split=3[a][b][o];[b]${safeChain(`lut3d=file='${filterPath(lut.file)}'`).chain}[c];[c][a]blend=all_mode=normal:all_opacity=${strength.toFixed(3)}[d];[o][d]hstack${JPEG}[out]`;
     await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-y', ...(src.still ? [] : ['-ss', pictureSeek(hit.sourceTime)]), '-i', src.file, '-frames:v', '1', '-filter_complex', graph, '-map', '[out]', '-q:v', '3', out], { timeoutMs: 60_000 });
   }
   const data = await fs.readFile(out);
@@ -2450,7 +2478,7 @@ async function shotStats(source, start, end) {
   if (statsCache.has(key)) return statsCache.get(key);
   const d = Math.max(0.2, end - start), rate = Math.min(4, 5 / d);
   const r = await runProcess(findFfmpegTools().ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', ...(source.still ? [] : ['-ss', start.toFixed(3), '-t', d.toFixed(3)]), '-i', source.file,
-    '-vf', `${source.still ? '' : `fps=${rate.toFixed(4)},`}${fromHdr(source.hdr)}scale=192:-2,signalstats,metadata=mode=print:file=-`, '-an', ...(source.still ? ['-frames:v', '1'] : []), '-f', 'null', '-'], { timeoutMs: 120_000, maxOutputBytes: 8 * 1024 * 1024 });
+    '-vf', `${source.still ? '' : `fps=${rate.toFixed(4)},`}${sdrView(source)}scale=192:-2,signalstats,metadata=mode=print:file=-`, '-an', ...(source.still ? ['-frames:v', '1'] : []), '-f', 'null', '-'], { timeoutMs: 120_000, maxOutputBytes: 8 * 1024 * 1024 });
   const frames = []; let cur = null;
   for (const line of String(r.stdout).split('\n')) {
     if (line.startsWith('frame:')) { cur = {}; frames.push(cur); continue; }
@@ -2620,7 +2648,7 @@ export async function musicFitProject(id, request = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Director 0.10: music — compose locally (fitted to the edit), use your own file, or an online provider with your key.
+// Director 0.10: music — compose locally (fitted to the edit) or use your own file. Free, and nothing goes online.
 
 /** Drop points from the edit: markers named "drop"/"hit", else the end of the hook and a cut around 60 %. */
 export function autoDrops(project) {
@@ -2644,8 +2672,8 @@ function composedAnalysis(report, file, info) {
 }
 export async function musicProject(id, request = {}) {
   const action = request.action ?? 'compose';
-  if (action === 'styles') return { styles: styleList(), moods: Object.keys(MOODS), providers: await providerStatus(), engine: MUSIC_ENGINE_VERSION };
-  if (action === 'provider') return { provider: await saveProviderKey(request.provider ?? 'elevenlabs', request.apiKey ?? '') };
+  if (!['compose', 'use', 'styles'].includes(action)) throw new StudioError('INVALID_ARGUMENTS', `action: compose, use or styles.${['elevenlabs', 'provider'].includes(action) ? ' The paid ElevenLabs service was taken out: everything in the studio is free. compose makes a track on this computer; use takes your own file.' : ''}`);
+  if (action === 'styles') return { styles: styleList(), moods: Object.keys(MOODS), engine: MUSIC_ENGINE_VERSION };
   const project = await getProject(id);
   if (!project.plan) throw new StudioError('PLAN_REQUIRED', 'Create an edit first: music is made to its length.');
   if (active.has(project.status)) throw new StudioError('PROJECT_BUSY', 'Wait until this production has finished.');
@@ -2668,14 +2696,6 @@ export async function musicProject(id, request = {}) {
     const { file } = await checkedFile(request.file, ['.wav', '.mp3', '.ogg', '.m4a', '.flac'], 500 * 1024 ** 2);
     return apply(file, `Music: ${path.basename(file)}`, { note: 'Your own file is used as is; run studio_music_fit to make it end with the edit.' });
   }
-  if (action === 'elevenlabs') {
-    const prompt = request.prompt ? String(request.prompt) : providerPrompt({ style: request.style ?? 'pop', mood: request.mood, bpm: request.bpm, drops, duration, ending: request.ending, extra: request.extra });
-    const out = path.join(folder(id), `music-elevenlabs-${createHash('sha1').update(`${prompt}|${duration}|${Date.now()}`).digest('hex').slice(0, 10)}.mp3`);
-    const made = await elevenLabsCompose({ prompt, seconds: duration, apiKey: request.apiKey, model: request.model, instrumental: request.instrumental !== false }, out);
-    return apply(made.file, `Music generated with ElevenLabs (${Math.round(duration)} s)`, { provider: 'elevenlabs', prompt, songId: made.songId,
-      note: 'Online generation: only the prompt and length were sent. Beat grid is detected from the file; studio_music_fit can tighten the ending.' });
-  }
-  if (action !== 'compose') throw new StudioError('INVALID_ARGUMENTS', 'action: compose, use, elevenlabs, styles or provider.');
   const seed = Number.isInteger(request.seed) ? request.seed : Math.floor(Math.random() * 1e6);
   const spec = { style: request.style ?? 'pop', mood: request.mood, seed, key: request.key, bpm: request.bpm, ending: request.ending ?? 'hit', tail: request.tail, drops, duration, intensity: request.intensity, stems: request.stems === true };
   if (request.dryRun) {
@@ -3241,7 +3261,7 @@ export async function trackProject(id, request = {}) {
   }
   const edit = await dryEdit(id, { ...request, revision: request.revision ?? project.revision }, `Track ${request.label ? `"${String(request.label).slice(0, 40)}"` : 'subject'}: ${use}`, operations);
   const inspect = [...new Set([from + 0.05, ...inShot.flatMap(([a, b]) => [a, b]), (from + to) / 2, to - 0.1].map(t => Math.round(clampNumber(t, from, to - 0.05) * 100) / 100))].sort((a, b) => a - b).slice(0, 8);
-  const sheet = request.image === true ? await trackSheet(source.file, track, inspect, source.hdr).catch(() => null) : null;
+  const sheet = request.image === true ? await trackSheet(source.file, track, inspect, sdrView(source)).catch(() => null) : null;
   return { ...edit, track: { ...view(track), lost: result.lost }, coverage: result.coverage, confidence: result.confidence, lowScore: result.lowScore, tracked: { from: r2(from), to: r2(to), samples: result.samples, fps: result.fps }, seconds: Math.round((Date.now() - started) / 100) / 10,
     ...(sheet ? { sheet: { mimeType: 'image/jpeg', times: inspect, imageBase64: sheet } } : {}),
     boxes: inspect.map(t => { const [, x, y, w, h] = interpolateKeys(result.keys, t); return { time: t, x: r2(x), y: r2(y), w: r2(w), h: r2(h) }; }),
@@ -3251,13 +3271,13 @@ export async function trackProject(id, request = {}) {
 }
 const r2 = n => Math.round(n * 1000) / 1000;
 /** The tracked box drawn on the source at a few moments, as one JPEG. */
-async function trackSheet(file, track, times, hdr) {
+async function trackSheet(file, track, times, view) {
   const cell = 480, inputs = [], chains = [];
   times.forEach((t, i) => {
     const [, x, y, w, h] = interpolateKeys(track.keys, t), p = track.pad ?? 0;
     inputs.push('-ss', pictureSeek(t), '-t', '0.5', '-protocol_whitelist', 'file,pipe', '-i', file);
     const d = v => v.toFixed(4);
-    chains.push(`[${i}:v:0]trim=end_frame=1,${fromHdr(hdr)}drawbox=x=iw*${d(x - w * p / 2)}:y=ih*${d(y - h * p / 2)}:w=iw*${d(w * (1 + p))}:h=ih*${d(h * (1 + p))}:color=yellow:t=6,scale=${cell}:270:force_original_aspect_ratio=decrease,pad=${cell}:270:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuvj420p,setpts=N/TB[s${i}]`);
+    chains.push(`[${i}:v:0]trim=end_frame=1,${view}drawbox=x=iw*${d(x - w * p / 2)}:y=ih*${d(y - h * p / 2)}:w=iw*${d(w * (1 + p))}:h=ih*${d(h * (1 + p))}:color=yellow:t=6,scale=${cell}:270:force_original_aspect_ratio=decrease,pad=${cell}:270:(ow-iw)/2:(oh-ih)/2,setsar=1${JPEG},setpts=N/TB[s${i}]`);
   });
   const cols = Math.min(4, times.length), rows = Math.ceil(times.length / cols);
   const out = path.join(ROOT, `track-${randomUUID()}.jpg`);
@@ -3610,11 +3630,11 @@ export async function convertExport(id, request = {}) {
   const width = Math.round(Math.min(request.width ?? (moving ? 480 : 1920), info.video?.width ?? 1920) / 2) * 2, fps = Math.min(request.fps ?? (kind === 'gif' ? 12 : 20), 30);
   const base = ['-hide_banner', '-nostdin', '-v', 'error', '-y', '-protocol_whitelist', 'file,pipe', '-ss', from.toFixed(3), '-t', (to - from).toFixed(3), '-i', input];
   const args = kind === 'gif' ? [...base, '-an', '-filter_complex', `${view}fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=${request.colors ?? 128}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, '-loop', '0', out]
-    : kind === 'webp' ? [...base, '-an', '-vf', `${view}fps=${fps},scale=${width}:-2:flags=lanczos`, '-c:v', 'libwebp', '-loop', '0', '-q:v', '72', '-compression_level', '4', out]
+    : kind === 'webp' ? [...base, '-an', '-vf', `${view}fps=${fps},scale=${width}:-2:flags=lanczos${WEBP}`, '-c:v', 'libwebp', '-loop', '0', '-q:v', '72', '-compression_level', '4', out]
     : kind === 'mp3' ? [...base, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', out]
     : kind === 'm4a' ? [...base, '-vn', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]
     : kind === 'wav' ? [...base, '-vn', '-c:a', 'pcm_s16le', '-ar', '48000', out]
-    : ['-hide_banner', '-nostdin', '-v', 'error', '-y', '-protocol_whitelist', 'file,pipe', '-ss', Math.min(Math.max(0, Number(request.at ?? from) || 0), Math.max(0, info.duration - 0.05)).toFixed(3), '-i', input, '-frames:v', '1', '-vf', `${view}scale=${width}:-2:flags=lanczos`, '-q:v', '2', '-update', '1', out];
+    : ['-hide_banner', '-nostdin', '-v', 'error', '-y', '-protocol_whitelist', 'file,pipe', '-ss', Math.min(Math.max(0, Number(request.at ?? from) || 0), Math.max(0, info.duration - 0.05)).toFixed(3), '-i', input, '-frames:v', '1', '-vf', `${view}scale=${width}:-2:flags=lanczos${/\.png$/i.test(out) ? '' : JPEG}`, '-q:v', '2', '-update', '1', out];
   try { await runProcess(tools.ffmpeg, args, { timeoutMs: 10 * 60_000, maxOutputBytes: 4 * 1024 * 1024 }); }
   catch (e) { await fs.rm(out, { force: true }).catch(() => {}); throw new StudioError('CONVERT_FAILED', `Could not make the ${kind}: ${String(e.details?.stderr ?? e.message).trim().split('\n').at(-1).slice(0, 300)}`, { cause: e }); }
   const bytes = (await fs.stat(out)).size;

@@ -17,9 +17,7 @@ or `.studio-data` next to the app (`node cli.mjs` from a source checkout). To ch
 folder, set `AI_EDIT_STUDIO_DATA_ROOT` for the plugin launcher, or `GAME_TRAILER_STUDIO_DATA_ROOT`
 for `node cli.mjs`, `node mcp.mjs` and `node server.mjs`. No cloud keys or subscriptions are
 needed. Network use happens only when you ask for it ([PRIVACY.md](../PRIVACY.md)): the optional
-speech setup downloads whisper.cpp and a model once, and `studio_music {action:"elevenlabs"}`
-generates music online with your own key, sending only the text prompt and the length to
-ElevenLabs. `node cli.mjs doctor` checks the runtime.
+speech setup downloads whisper.cpp and a model once. Everything is free. `node cli.mjs doctor` checks the runtime.
 
 A common MCP configuration (change the absolute path):
 
@@ -383,9 +381,7 @@ agent change appears as a revision in History and can be rolled back.
 - The editor and HTTP server listen on this computer (`127.0.0.1`, default port 32146).
   Loopback is not a sandbox: other software running as the same user can reach it.
 - **Network use is opt-in.** There is no built-in cloud model, account, telemetry or
-  analytics. The optional speech setup downloads whisper.cpp and a model once;
-  `studio_music {action:"elevenlabs"}` generates music online with your own ElevenLabs
-  key and sends only the text prompt and the length. See [PRIVACY.md](../PRIVACY.md).
+  analytics. The optional speech setup downloads whisper.cpp and a model once. See [PRIVACY.md](../PRIVACY.md).
 - Speech recognition is local and optional: `studio_transcribe` needs whisper.cpp or
   FFmpeg whisper installed (`studio_doctor` checks). Without it, import a real transcript
   with `studio_transcript {action:"import"}`. Never invent speech. There is no face

@@ -7,6 +7,7 @@ import { validateClips, normalizeOptions } from '../src/editing.mjs';
 import { BUILTIN_LUTS, cubeText, validateCube, colorCorrection, autoTarget, averageStats, musicFitPlan, SFX, normalizeSfx, autoSfx, audioRepairAdvice, normalizeAudioRepair, audioRepairChain,
   levelMatch, emphasisTimes, autoBrollPlan, nameTokens } from '../src/polish.mjs';
 import { agentTools, validateArguments, callAgentTool } from '../src/agent-tools.mjs';
+import { safeChain } from '../src/matrix.mjs';
 
 const id = '00000000-0000-0000-0000-000000000009';
 const src = (duration, extra = {}) => ({ duration, hasAudio: true, file: `/media/${extra.name ?? `s${duration}`}.mp4`, name: extra.name ?? `s${duration}.mp4`, ...extra });
@@ -35,7 +36,7 @@ test('render graph: LUT with strength, stabilisation, progress bar, effects, rep
   plan.clips[0].stabFile = '/data/stab/a b.trf';
   const g = buildFilter(plan, { width: 1280, height: 720, fps: 30, drawtext: true, lutFile: '/luts/teal.cube', lutStrength: 0.6, progressBar: 'bottom', sfxInputIndex: 4, audioRepair: { hum: 60, declip: true, denoise: 0.5 }, musicInputIndex: null });
   assert.ok(g.includes(`vidstabtransform=input='${filterPath('/data/stab/a b.trf')}':smoothing=24`), 'stabilisation reads the escaped .trf path');
-  assert.ok(g.includes(`[lutB]lut3d=file='${filterPath('/luts/teal.cube')}'[lutC];\n[lutC][lutA]blend=all_mode=normal:all_opacity=0.600`), 'LUT with strength blends over the original');
+  assert.ok(g.includes(`[lutB]${safeChain(`lut3d=file='${filterPath('/luts/teal.cube')}'`).chain}[lutC];\n[lutC][lutA]blend=all_mode=normal:all_opacity=0.600`), 'LUT with strength blends over the original');
   assert.match(g, /overlay=x='-w\+w\*min\(1,\(t\+0\.000\)\/7\.000\)':y=H-h:shortest=1/);
   assert.match(g, /\[4:a:0\]aresample.*\[sfx\]/); assert.match(g, /\[foreground\]\[sfx\]amix/);
   assert.match(g, /adeclip,bandreject=f=60:width_type=q:w=24,bandreject=f=120.*afftdn=nr=15\.0/);

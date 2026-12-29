@@ -18,6 +18,13 @@ Set up every agent app at once: `node cli.mjs install` (see INSTALL.md). The ser
 the hidden daemon when needed; HTTP callers start it with `node server.mjs` or the start script.
 Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your name on every revision.
 
+## New in 0.22 — free, all of it, true colours and HDR10
+
+- `studio_music` composes on this computer or uses a file of the user; the actions `elevenlabs` and `provider` are gone. Nothing here needs a key.
+- `studio_render {formats:["hdr10"]}` is 4K PQ for TVs that don't take HLG. Stabilised HDR shots and nested edits keep their 10 bits.
+- Colours are BT.709 from the source to the export, whatever the file says. The frames and storyboards you get show the colours of the
+  video, so you can judge skin and brand colours on them. Working on the graph: `src/matrix.mjs` states the matrix of every RGB filter.
+
 ## New in 0.21 — the app
 
 - People can now install a Windows or Mac app (`desktop/`). It runs this same engine on the same port and data folder, so an agent and
@@ -36,7 +43,7 @@ Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your n
 - `NESTED_SHORTER` from a render: the inside became shorter than the clip that shows it. `action:"update"` fits the clip. `unnest` takes it apart.
 - Nest when a part has its own life: used in several videos, handed to another agent, or changed as a whole. Not to tidy up five shots.
 - HDR sources (`hdr:"hlg"|"pq"` in `studio_timeline`) are turned into SDR by themselves. Do not add a grade to "fix" them first: look.
-- HDR out: `studio_render {formats:["hdr"|"hdr4k"|"verticalhdr"]}`, next to a normal format, never in place of it: many screens and apps
+- HDR out: `studio_render {formats:["hdr"|"hdr4k"|"verticalhdr"|"hdr10"]}`, next to a normal format, never in place of it: many screens and apps
   only show SDR. It takes about three times as long. Worth it when a source has `hdr`; SDR footage looks the same as in the normal export.
 - A mask moves with `mask:{shape:"ellipse"|"rect", keys:[[second, x, y, w, h], …]}`, in the seconds of the layer.
 
@@ -157,9 +164,8 @@ Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your n
   given timeline seconds (tempo bends ≤ 6 % per section; impossible ones become accents), the final hit on the last
   bar line before a ring-out. Returns key, bpm, tempo map, sections and downbeats; sets `options.music` with an exact
   beat grid (so `beat_sync` snaps to real beats). `dryRun:true` = the plan without rendering. Same seed = same track.
-- `{action:"use", file}` uses the user's own track (e.g. downloaded from Suno/Udio); `{action:"elevenlabs", prompt?}`
-  generates online with the user's own key (`{action:"provider", provider:"elevenlabs", apiKey}` saves it locally;
-  only the prompt and the length are sent). `{action:"styles"}` lists styles, moods and providers.
+- `{action:"use", file}` uses the user's own track (e.g. downloaded from Suno/Udio). `{action:"styles"}` lists styles
+  and moods. Music is free and made on this computer; no online service is used.
 - Recommended for social edits: cut first, then `studio_music {drops:"auto"}`; put markers named `drop` where the
   music must hit.
 
@@ -320,7 +326,7 @@ and can make A/B projects with the other hooks (`variants:true`). Every step is 
    render → `studio_render {formats:[…]}` — widescreen `hd` (720p), `landscape` (1080p), `qhd` (1440p), `uhd` (4K),
    `ultrawide` (21:9, 2560×1080, fills the frame); 9:16 `vertical720`, `vertical`, `vertical1440`, `vertical4k`; 1:1
    `square720`, `square`, `square1440`; 4:5 `portrait720`, `portrait`, `portrait1440`; `whatsapp` (720p, ≤ 16 MiB);
-   10-bit HDR `hdr`, `hdr4k`, `verticalhdr`.
+   10-bit HDR `hdr`, `hdr4k`, `verticalhdr` (HLG) and `hdr10` (4K, PQ).
 8. Need a variant? `studio_duplicate` gives a sandbox or a vertical cut next to the master.
 9. Reuse a look: `studio_style {action:"save", name, projectId}` / `{action:"apply", name, projectId, revision}` / `{action:"list"}` —
    the same named styles the editor shows. Captions from disk: `studio_captions_import {projectId, revision, file, sourceIndex}`, an SRT or a WebVTT file.

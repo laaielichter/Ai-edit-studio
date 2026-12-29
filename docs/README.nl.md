@@ -23,6 +23,14 @@ gebouwd, en de controlegetallen staan bij de release.
 LM Studio. Heb je al Claude Code of een sleutel voor Claude, OpenAI of OpenRouter, dan kan dat ook. De editor heeft ze niet nodig. Elk antwoord dat de montage
 verandert, maak je met één klik ongedaan. Andere agents op je computer koppel je ook met één klik.
 
+## Director 0.22 — alles gratis
+
+- **Geen betaalde onderdelen, geen sleutel, geen account** — muziek wordt op je eigen computer gemaakt en niets vraagt om geld.
+- **Ook je agent kan gratis** — gebruik een model op je eigen computer (Ollama, LM Studio), zie [INTEGRATIONS.md](INTEGRATIONS.md).
+- **HDR in 10 bit tot het eind** — ook voor gestabiliseerde shots en montages in montages. Nieuw: HDR10 in 4K voor tv's.
+- **Kloppende kleuren** — foto's, telefoonclips en oude opnames krijgen naast elkaar dezelfde kleuren, met elke FFmpeg, en de beelden
+  die je agent bekijkt laten de kleuren van de video zien.
+
 ## Director 0.20 — montages in montages, HDR erin en eruit
 
 - **Een montage in een montage** — selecteer shots en klik op "Geselecteerde shots nesten": ze worden één clip die je weer kunt openen. Of zet

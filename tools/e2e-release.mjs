@@ -1,4 +1,4 @@
-// End-to-end test of the download as a buyer would get it, in a throw-away home folder:
+// End-to-end test of the download as a user gets it, in a throw-away home folder:
 // build the zip → unpack → run the real installer (install.ps1 on Windows, install.sh elsewhere) →
 // start the MCP server exactly as written into the Codex config → create a project from a generated clip →
 // auto-edit + vertical render → render QC must pass → Codex plugin bootstrap answers → uninstall cleans up.

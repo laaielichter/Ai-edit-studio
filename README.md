@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/site/assets/icon.png" alt="AI Edit Studio icon" width="96" height="96"></p>
 
-# AI Edit Studio — Director 0.21
-<p align="center"><b>The video editor your AI agent can really use. And so can you.</b><br>73 editing tools for any agent, one timeline for people, everything on your own computer.</p>
+# AI Edit Studio — Director 0.22
+<p align="center"><b>The video editor your AI agent can really use. And so can you.</b><br>73 editing tools for any agent, one timeline for people, everything on your own computer. Free, all of it.</p>
 <p align="center"><a href="https://laaielichter.github.io/Ai-edit-studio/">Website</a> · <a href="#the-app">Download the app</a> · <a href="#quick-start">Quick start</a> · <a href="docs/INTEGRATIONS.md">Connect your agent</a> · <a href="docs/WHATS-NEW.md">What's new</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center"><a href="https://www.npmjs.com/package/ai-edit-studio"><img src="https://img.shields.io/npm/v/ai-edit-studio?style=flat-square&color=ff603d" alt="npm version"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-202220?style=flat-square" alt="License: MIT"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/laaielichter/Ai-edit-studio/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=507553" alt="Good first issues"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/stargazers"><img src="https://img.shields.io/github/stars/laaielichter/Ai-edit-studio?style=social" alt="GitHub stars"></a></p>
@@ -75,7 +75,16 @@ More ways to install are [further down](#install-and-start-windows-beta).
 | **Privacy** | blur, pixelate or box a face or a plate that moves, bleep words |
 | **Deliver** | 16:9, 9:16, 1:1 and 4:5 up to 4K, platform rules, thumbnails and post drafts, timelines from and to Premiere, Resolve and Final Cut Pro |
 
-### New in 0.20: edits inside edits, and HDR in and out
+### New in 0.22: free, all of it
+
+- **No paid parts, no key, no account** — music is composed on your own computer, and nothing in the studio asks for money.
+- **Your agent can be free too** — connect a model on your own computer (Ollama, LM Studio) with
+  [one command](docs/INTEGRATIONS.md#openai-api--responses-api-and-agents-sdk).
+- **HDR in 10 bit to the end** — also for stabilised shots and edits inside edits, so skies stay smooth. New: HDR10 in 4K for TVs.
+- **True colours** — photos, phone clips and old footage get the same colours next to each other, with every FFmpeg, and the frames
+  your agent looks at show the colours of the video.
+
+### Since 0.20: edits inside edits, and HDR in and out
 
 - **An edit in an edit** — select shots, press "Nest selected shots", and they become one clip that you can open again. Or put a whole
   other project in: one intro for ten videos. Change the inside and the next render shows it.

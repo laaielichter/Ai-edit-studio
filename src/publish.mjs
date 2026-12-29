@@ -15,6 +15,7 @@ import { mapCaptions, toSrt, toVtt } from '../public/captions.js';
 import { maskText, censorSet, normalizeRegions, regionFilter, mapRegionRect, framingMap, sourceAspect } from './pro.mjs';
 import { normalizeTransform } from './finishing.mjs';
 import { fromHdr } from './hdr.mjs';
+import { JPEG, sourceTo709 } from './matrix.mjs';
 import { CJK_RE, splitWords } from '../public/transcript.js';
 // Width in "Latin units" for the fixed-size font used by the publish pack:
 // Han / Hiragana / Katakana and full-width punctuation take twice the room of
@@ -209,7 +210,7 @@ async function renderStill({ source, time, out, width, height, focusX = 0.5, foc
   const c = filterColors(colors);
   const vertical = height > width;
   const size = Math.round((vertical ? width / 7 : width / 13));
-  let vf = `${fromHdr(source.hdr)}scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height}:(iw-ow)*${focusX}:(ih-oh)*${focusY},eq=contrast=1.06:saturation=1.12,setsar=1`;
+  let vf = `${fromHdr(source.hdr) || sourceTo709(source)}scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height}:(iw-ow)*${focusX}:(ih-oh)*${focusY},eq=contrast=1.06:saturation=1.12,setsar=1`;
   // A picture of the edit itself already has its grade, effects, crop and hidden areas.
   if (picture) vf = `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},setsar=1`;
   // Redaction: the regions active at this moment of the edit, mapped from the widescreen frame to this still.
@@ -223,7 +224,7 @@ async function renderStill({ source, time, out, width, height, focusX = 0.5, foc
     vf += `,drawtext=${font}textfile='${filterPath(titleFile)}':expansion=none:fontcolor=${c.text}:fontsize=${size}:borderw=${Math.max(3, Math.round(size / 10))}:bordercolor=black@0.85:line_spacing=${Math.round(size / 6)}:x=w*0.08:y=${top}`;
   }
   await runProcess(tools.ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-n', ...(source.still || picture ? [] : ['-ss', pictureSeek(time)]), '-protocol_whitelist', 'file,pipe', '-i', picture ?? source.file,
-    '-frames:v', '1', '-vf', vf, '-q:v', '2', out], { timeoutMs: 60_000 });
+    '-frames:v', '1', '-vf', `${vf}${JPEG}`, '-q:v', '2', out], { timeoutMs: 60_000 });
 }
 /**
  * Regions (timeline-timed, fractions of the widescreen frame) that are active at the still's moment of `clip`

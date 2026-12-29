@@ -250,7 +250,7 @@ export async function probeMedia(file, tools = findFfmpegTools()) {
       fps: parseRate(video.avg_frame_rate || video.r_frame_rate),
       pixelFormat: video.pix_fmt ?? '',
       colorTransfer: video.color_transfer ?? '',
-      colorPrimaries: video.color_primaries ?? '',
+      colorPrimaries: video.color_primaries ?? '', colorSpace: video.color_space ?? '',
       ...(dolby ? { dolbyVision: Number(dolby.dv_profile) } : {}),
     },
     audio: audio ? {
@@ -279,7 +279,7 @@ export async function probeStill(file, tools = findFfmpegTools(), seconds = 60) 
   const video = data.streams?.find(s => s.codec_type === 'video');
   if (!video || !(Number(video.width) > 0) || !(Number(video.height) > 0)) throw new StudioError('UNSUPPORTED_MEDIA', `No usable image in ${file}.`);
   return { file: path.resolve(file), duration: seconds, still: true, size: 0, bitrate: 0, format: 'image',
-    video: { index: video.index, codec: video.codec_name ?? '', width: Number(video.width), height: Number(video.height), fps: 0, pixelFormat: video.pix_fmt ?? '', colorTransfer: '', colorPrimaries: '' }, audio: null };
+    video: { index: video.index, codec: video.codec_name ?? '', width: Number(video.width), height: Number(video.height), fps: 0, pixelFormat: video.pix_fmt ?? '', colorTransfer: '', colorPrimaries: '', colorSpace: video.color_space ?? (/^(rgb|bgr|gbr|pal)/.test(video.pix_fmt ?? '') ? 'gbr' : '') }, audio: null };
 }
 
 export async function probeAudio(file, tools = findFfmpegTools()) {

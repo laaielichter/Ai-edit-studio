@@ -8,7 +8,7 @@ import { EFFECTS, EFFECT_PRESETS, MAX_EFFECTS } from '../public/effects.js';
 import { STORY_GUIDE } from './story.mjs';
 import { EFFECT_GUIDE } from './effect-guide.mjs';
 const T = LIMITS.editSeconds, S = LIMITS.sourceSeconds, SRC = { type: 'integer', minimum: 0, maximum: LIMITS.sources - 1 };
-export const STUDIO_VERSION = '0.21.0';
+export const STUDIO_VERSION = '0.22.0';
 /**
  * Tool profiles: the full list costs an agent about 23k tokens of context before it has done anything.
  * "core" is the set that covers the common paths (make, look, change, check, render); every tool stays
@@ -271,12 +271,12 @@ export const agentTools = [
     variables: { type: 'object', additionalProperties: true, properties: {}, description: 'Values for {{name}} placeholders in the story.' },
     rows: { type: 'array', minItems: 1, maxItems: 25, items: { type: 'object', additionalProperties: true, properties: {} }, description: 'Bulk: one video per row; each row is a set of variables (merged over `variables`).' } })),
   spec('guide', 'Reference for building with the studio: topic "story" returns the aes.story/1 format (scene kinds, beat timing, events, delivery sizes, safe areas) with a complete example that passes studio_apply dryRun; topic "effects" the effect layers, looks, masks and grade settings. Read only.', object({ topic: choice(['story', 'effects']) }), true),
-  spec('music', 'MUSIC for the edit. action "compose" (default): an original track made locally (free to use), as long as the edit, with drops on given timeline seconds (default "auto": markers named drop/hit, else found) and a final hit at the end; style pop|trap|house|lofi|synthwave|cinematic, mood, key ("Am", "C"), bpm, seed (same seed = same track; new seed = new variation), stems:true for WAV stems. Sets options.music with an exact beat grid (beat_sync then snaps to the real beats). dryRun returns tempo map + sections without rendering. "use" {file}: your own audio file. "elevenlabs" {prompt?}: online generation with the user\'s own ElevenLabs key (only the prompt is sent). "styles" lists the choices. "provider" {provider:"elevenlabs", apiKey}: save a key locally (never returned).',
-    object({ projectId, action: choice(['compose', 'use', 'elevenlabs', 'styles', 'provider']), revision, style: choice(['pop', 'trap', 'house', 'lofi', 'synthwave', 'cinematic']), mood: choice(['uplifting', 'emotional', 'epic', 'dark', 'chill', 'dreamy']),
+  spec('music', 'MUSIC for the edit. action "compose" (default): an original track made locally (free to use), as long as the edit, with drops on given timeline seconds (default "auto": markers named drop/hit, else found) and a final hit at the end; style pop|trap|house|lofi|synthwave|cinematic, mood, key ("Am", "C"), bpm, seed (same seed = same track; new seed = new variation), stems:true for WAV stems. Sets options.music with an exact beat grid (beat_sync then snaps to the real beats). dryRun returns tempo map + sections without rendering. "use" {file}: your own audio file. "styles" lists the choices.',
+    object({ projectId, action: choice(['compose', 'use', 'styles']), revision, style: choice(['pop', 'trap', 'house', 'lofi', 'synthwave', 'cinematic']), mood: choice(['uplifting', 'emotional', 'epic', 'dark', 'chill', 'dreamy']),
       key: { type: 'string', pattern: '^[A-G](#|b)?m?$' }, bpm: number(60, 180), seed: { type: 'integer', minimum: 0, maximum: 2147483647 }, drops: { anyOf: [{ type: 'string', enum: ['auto'] }, { type: 'array', maxItems: 16, items: number(0, T) }] },
       ending: choice(['hit', 'fade']), tail: number(1, 6), duration: number(4, 600), intensity: number(0, 1), stems: bool, musicGain: number(0, 1), apply: bool, dryRun: bool,
-      file: string(), prompt: string(4000), extra: string(500), instrumental: bool, model: string(40), provider: choice(['elevenlabs']), apiKey: string(200), author: string(40) }, [])),
-  spec('render', 'Start export from the saved revision. Use preview first (previewFormat "vertical" for a 9:16 check). Formats are separate renders (hd = 720p, landscape 1080p, ultrawide 21:9; hdr, hdr4k, verticalhdr = 10-bit HLG for HDR screens, slower; stems = WAV: dialogue, voice, music, effects, mix); never uploads. Then studio_wait. Sections (or labelled markers) become MP4 chapters unless options.chapters is "off".', object({ projectId, revision, preview: bool, queue: bool, previewFormat: choice(['landscape', 'vertical', 'square', 'portrait']), formats: { type: 'array', items: choice([...Object.keys(EXPORT_PRESETS), 'stems']), minItems: 1, maxItems: MAX_EXPORT_FORMATS + 1 } }, ['projectId', 'revision'])),
+      file: string(), author: string(40) }, [])),
+  spec('render', 'Start export from the saved revision. Use preview first (previewFormat "vertical" for a 9:16 check). Formats are separate renders (hd = 720p, landscape 1080p, ultrawide 21:9; hdr, hdr4k, verticalhdr = 10-bit HLG for HDR screens, hdr10 = 4K PQ for TVs; slower; stems = WAV: dialogue, voice, music, effects, mix); never uploads. Then studio_wait. Sections (or labelled markers) become MP4 chapters unless options.chapters is "off".', object({ projectId, revision, preview: bool, queue: bool, previewFormat: choice(['landscape', 'vertical', 'square', 'portrait']), formats: { type: 'array', items: choice([...Object.keys(EXPORT_PRESETS), 'stems']), minItems: 1, maxItems: MAX_EXPORT_FORMATS + 1 } }, ['projectId', 'revision'])),
 ];
 
 /**
@@ -329,8 +329,8 @@ export function openApiDocument(serverUrl = 'http://127.0.0.1:32146') {
 }
 
 // OpenAI function tools (Responses API, or Chat Completions with style "chat") from the same schemas.
-export function openAiTools(style = 'responses') {
-  return agentTools.map(({ name, description, inputSchema }) => style === 'chat'
+export function openAiTools(style = 'responses', profile = 'all') {
+  return toolsForProfile(profile).map(({ name, description, inputSchema }) => style === 'chat'
     ? { type: 'function', function: { name, description, parameters: inputSchema } }
     : { type: 'function', name, description, parameters: inputSchema, strict: false });
 }
@@ -475,13 +475,8 @@ async function callAgentToolFull(name, args = {}, api) {
   }
   if (name === 'studio_batch') return runBatch(args, api);
   if (name === 'studio_music') {
-    if (args.action === 'provider') {
-      // Without apiKey this only reports: it used to send an empty key, which deleted the saved one.
-      if (args.apiKey === undefined) return { ...(await api('/studio/music/styles')), unchanged: true, note: 'No apiKey given, so nothing changed. Pass apiKey:"<key>" to save one or apiKey:"" to remove the saved key.' };
-      return api('/studio/music/provider', { method: 'POST', body: { provider: args.provider ?? 'elevenlabs', apiKey: args.apiKey } });
-    }
     if (args.action === 'styles') return api('/studio/music/styles');
-    if (!args.projectId || (args.revision === undefined && !args.dryRun && args.apply !== false)) throw new StudioError('INVALID_ARGUMENTS', 'compose, use and elevenlabs need projectId and revision (or dryRun / apply:false).');
+    if (!args.projectId || (args.revision === undefined && !args.dryRun && args.apply !== false)) throw new StudioError('INVALID_ARGUMENTS', 'compose and use need projectId and revision (or dryRun / apply:false).');
   }
   if (name === 'studio_apply') {
     if (args.action === 'status') { if (!args.buildId) throw new StudioError('INVALID_ARGUMENTS', 'status needs buildId.'); return api(`/studio/story/builds/${args.buildId}`); }

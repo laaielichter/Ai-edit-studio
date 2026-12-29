@@ -4,8 +4,9 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { DATA_ROOT, StudioError, safeResolveWithin } from './paths.mjs';
+import { splitOutside } from './matrix.mjs';
 import { cubeFile } from '../public/effects.js';
-import { HDR_TRANSFERS, hdrToSdr, hlgToSdr, onHlg, pqToHlg, sdrToHlg } from '../public/hdr.js';
+import { HDR_TRANSFERS, hdrToSdr, hlgToPq, hlgToSdr, onHlg, pqToHlg, sdrToHlg } from '../public/hdr.js';
 
 const HDR_LUT_VERSION = 1, SIZE = 65;
 const files = new Map();
@@ -51,10 +52,28 @@ export function toHlg(kind, { alpha = false, still = alpha } = {}) {
   return `scale=${kind === 'pq' ? 'in_color_matrix=bt2020:in_range=tv:' : still ? '' : 'in_color_matrix=bt709:'}out_range=pc:flags=bicubic,format=${rgb},lut3d=file='${slashes(lut)}':interp=tetrahedral,`
     + `scale=out_color_matrix=bt2020:in_range=pc:out_range=tv:flags=bicubic,format=${yuv},${HLG_TAGS},`;
 }
+/**
+ * Lines that run an 8-bit filter on the 10-bit working picture without losing the two extra bits. The picture goes in four
+ * times, each copy a quarter of an 8-bit step apart: for every 10-bit value v, ⌊v/4⌋ + ⌊(v+1)/4⌋ + ⌊(v+2)/4⌋ + ⌊(v+3)/4⌋ = v,
+ * so the four results added up are the 10-bit result. Only for filters that treat equal frames equally.
+ */
+export function inTenBit(from, to, filter) {
+  const steps = [0, 1, 2, 3], tag = `${to}_ten`;
+  return [`[${from}]format=yuv420p10le,split=4${steps.map(k => `[${tag}${k}]`).join('')}`,
+    ...steps.map(k => { const f = `'4*trunc(min(val+${k},1023)/4)'`; return `[${tag}${k}]lutyuv=y=${f}:u=${f}:v=${f},format=yuv420p,${filter},format=yuv420p10le[${tag}${k}r]`; }),
+    `${steps.map(k => `[${tag}${k}r]`).join('')}mix=inputs=4:weights='1 1 1 1',${HLG_TAGS}[${to}]`];
+}
+/** The last filters of an HDR10 export, starting with a comma: the finished HLG picture as PQ. '' when the export stays HLG. */
+export function toExport(kind) {
+  if (kind !== 'pq') return '';
+  return `,scale=in_color_matrix=bt2020:in_range=tv:out_range=pc:flags=bicubic,format=gbrp10le,lut3d=file='${slashes(lutFile('hlg-to-pq-1', hlgToPq, 'HLG to PQ'))}':interp=tetrahedral,`
+    + 'scale=out_color_matrix=bt2020:in_range=pc:out_range=tv:flags=bicubic,format=yuv420p10le,setparams=range=tv:color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc';
+}
 /** Filters that show an HDR export of ours on an SDR screen, with the colours its SDR export has; '' for a normal one. */
 export function viewHdr(kind) {
   if (!kind) return '';
-  return `scale=in_color_matrix=bt2020:in_range=tv:out_range=pc:flags=bicubic,format=gbrp10le,lut3d=file='${slashes(lutFile('hlg-to-sdr-1', hlgToSdr, 'HLG to SDR'))}':interp=tetrahedral,`
+  const lut = kind === 'pq' ? lutFile('pq-to-sdr-1', (...c) => hlgToSdr(...pqToHlg(...c)), 'PQ to SDR') : lutFile('hlg-to-sdr-1', hlgToSdr, 'HLG to SDR');
+  return `scale=in_color_matrix=bt2020:in_range=tv:out_range=pc:flags=bicubic,format=gbrp10le,lut3d=file='${slashes(lut)}':interp=tetrahedral,`
     + 'scale=out_color_matrix=bt709:in_range=pc:out_range=tv:flags=bicubic,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,';
 }
 /** A .cube text as a function of one colour (values between its points are mixed). */
@@ -109,17 +128,6 @@ const COLOR = /\b(white|black|0x[0-9a-f]{6}|#[0-9a-f]{6})\b/gi;
 /** The colours of a subtitle file (&HAABBGGRR) at the brightness they have in SDR. */
 export const hlgAss = text => String(text).replace(/&H([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})/gi, (_, a, b, g, r) => { const c = hlgColor(r + g + b); return `&H${a}${c.slice(6, 8)}${c.slice(4, 6)}${c.slice(2, 4)}`; });
 
-/** Splits at `mark` where it is not inside quotes or escaped. */
-function splitOutside(text, mark) {
-  const out = ['']; let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '\\' && !quoted) { out[out.length - 1] += c + (text[++i] ?? ''); continue; }
-    if (c === "'") quoted = !quoted;
-    if (c === mark && !quoted) out.push(''); else out[out.length - 1] += c;
-  }
-  return out;
-}
 const optionsOf = text => Object.fromEntries(splitOutside(text, ':').map(p => { const at = p.indexOf('='); return [p.slice(0, at), p.slice(at + 1)]; }));
 const bare = v => String(v).replace(/^'|'$/g, '');
 /** RGB → the 10-bit HLG picture, with the matrix said out loud: FFmpeg versions differ in what they take when it is not. */
@@ -135,16 +143,22 @@ export function hdrGraph(graph, { width, height, fps }) {
   const lines = []; let id = 0;
   for (const line of String(graph).split(';\n').map(l => l.replace(/;?\s*$/, '')).filter(Boolean)) {
     // The grey pictures of masks stay as they are: they are measured in 8-bit steps and never seen.
-    if (/\[fx\w*_(cv|q)\d+\]$/.test(line)) { lines.push(line); continue; }
+    // So do the lines of inTenBit, which are 8 bit on purpose.
+    if (/\[fx\w*_(cv|q)\d+\]$/.test(line) || /_ten\d/.test(line)) { lines.push(line); continue; }
     const [, pads, body, outs] = line.match(/^((?:\[[^\]]+\])*)([\s\S]*?)((?:\[[^\]]+\])*)$/), chain = splitOutside(body, ',');
     let start = pads, done = [];
     // The chain so far ends on a new pad, so a filter that needs more than one input can follow.
     const cut = () => { const pad = `hd${id++}`; lines.push(`${start}${done.length ? done.join(',') : 'null'}[${pad}]`); done = []; return pad; };
     const resume = () => { const pad = `hd${id++}`; start = `[${pad}]`; return pad; };
-    let name = '';
+    let name = '', rgb = false;
     for (const filter of chain) {
       const before = name, at = filter.indexOf('='), args = at < 0 ? '' : filter.slice(at + 1);
       name = (at < 0 ? filter : filter.slice(0, at)).split('@')[0];
+      if (name === 'format') rgb = /^(gbr|rgb)/.test(args);
+      // The colour settings of an SDR shot are BT.709 and say so themselves (safeChain).
+      if (name === 'scale' && /in_color_matrix=bt709/.test(args)) rgb = true;
+      // A LUT works in RGB. The way there and back is said out loud: older FFmpeg takes another matrix on the way back.
+      if (name === 'lut3d' && !rgb) { done.push('scale=in_color_matrix=bt2020:in_range=tv:out_range=pc:flags=bicubic', 'format=gbrp10le', filter, 'scale=out_color_matrix=bt2020:in_range=pc:out_range=tv:flags=bicubic', 'format=yuv420p10le', HLG_TAGS); continue; }
       if (name === 'format' && DEEP[args]) {
         // Canvases and bars are drawn in RGB, so their colour goes to YUV the way HDR wants it.
         if (/^color=/.test(body)) done.push('format=gbrap10le', `scale=out_color_matrix=bt2020:out_range=tv,format=${args === 'gbrp' ? 'yuv420p10le' : DEEP[args]}`, HLG_TAGS); else if (args === 'yuv420p' && RGB_WORK.has(before)) done.push(TO_YUV); else done.push(`format=${DEEP[args]}`);

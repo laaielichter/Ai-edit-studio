@@ -379,7 +379,7 @@ button.tiny{padding:2px 6px;font-size:11px;min-height:0}
 #notes-count:empty{display:none}
 #note-text,#outline-name,#search-query,#fit-target{flex:1;min-width:0}
 
-.music-gen{border:1px solid var(--edge);border-radius:10px;padding:10px;margin:4px 0 10px;background:var(--panel-2);display:grid;gap:8px}.music-gen h4{margin:0;font-size:13px}.music-gen h4 small{color:var(--muted);font-weight:400}.music-gen .mg-online summary{cursor:pointer;color:var(--muted);font-size:12px}.music-gen textarea{width:100%;resize:vertical}
+.music-gen{border:1px solid var(--edge);border-radius:10px;padding:10px;margin:4px 0 10px;background:var(--panel-2);display:grid;gap:8px}.music-gen h4{margin:0;font-size:13px}.music-gen h4 small{color:var(--muted);font-weight:400}
 
 /* 0.15: stop/resume, protected shots, followed areas, merging */
 .status-button{height:20px;padding:0 9px;border:1px solid var(--edge);border-radius:4px;background:#1b2226;color:inherit;font-size:11px;cursor:pointer;flex:none}.status-button:hover{border-color:var(--accent)}.status-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.status-button:disabled{opacity:.6;cursor:default}

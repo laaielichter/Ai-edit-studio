@@ -3,6 +3,14 @@
 The highlights per version, newest first. The [README](../README.md) has the newest one, and every change is in the
 [CHANGELOG](../CHANGELOG.md).
 
+## 0.22 — free, all of it, true colours and HDR10
+
+- **No paid parts, no key, no account** — the paid online music is gone; composing on your own computer stays. Your agent can run on a
+  free model on your own computer too.
+- **HDR10 in 4K for TVs**, next to HLG, and 10 bit to the end for stabilised shots and nested edits.
+- **True colours** — photos, phone clips and old footage get the same colours next to each other, with every FFmpeg, and the frames your
+  agent looks at show the colours of the video.
+
 ## 0.21 — the app
 
 - **A free app for Windows and Mac** — FFmpeg inside, nothing else to install. Your clips stay where they are.
@@ -139,7 +147,6 @@ The highlights per version, newest first. The [README](../README.md) has the new
   variation* = a new melody and groove. The beat grid is exact, so *Snap cuts to beat* uses the real beats. Optional
   stems (drums, bass, music, effects).
 - **Your own music** stays one click away (*Choose…*), including tracks you made with Suno, Udio and the like.
-- **Online generation (optional)** with your own ElevenLabs key: only the text prompt and the length are sent.
 - Fixes: a sound-effects track that could fill the disk, filter scripts FFmpeg 4.x could not read, stretched history
   cards, clipped right-panel tabs, the start screen's tool count, a review tip that ignored timeline texts.
 

@@ -687,7 +687,7 @@ function socialFormat(shape, size) {
 }
 function exportFormats() {
   const size = $('socialSize')?.value ?? '1080';
-  return [$('masterFormat').value, ...[['exportVertical', 'vertical'], ['exportShare', 'whatsapp'], ['exportSquare', 'square'], ['exportPortrait', 'portrait']].filter(([id]) => $(id).checked).map(([, f]) => f === 'whatsapp' ? f : socialFormat(f, size)), ...($('exportHdr')?.checked ? [$('masterFormat').value === 'uhd' ? 'hdr4k' : 'hdr'] : []), ...($('exportStems')?.checked ? ['stems'] : [])];
+  return [$('masterFormat').value, ...[['exportVertical', 'vertical'], ['exportShare', 'whatsapp'], ['exportSquare', 'square'], ['exportPortrait', 'portrait']].filter(([id]) => $(id).checked).map(([, f]) => f === 'whatsapp' ? f : socialFormat(f, size)), ...($('exportHdr')?.checked ? [$('masterFormat').value === 'uhd' ? 'hdr4k' : 'hdr'] : []), ...($('exportHdr10')?.checked ? ['hdr10'] : []), ...($('exportStems')?.checked ? ['stems'] : [])];
 }
 async function detectBeats() {
   if (!state.options.music) return toast(t('Choose a music file first.'));

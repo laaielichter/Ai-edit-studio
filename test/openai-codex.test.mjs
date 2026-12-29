@@ -52,6 +52,17 @@ test('Responses loop runs tool calls, attaches images and returns the final text
   assert.match(await instructionsFor('viral-short'), /Viral short from raw footage[\s\S]*Quality gate/);
 });
 
+test('the example also runs on a free model on this computer: no key, and the whole conversation each time', async () => {
+  const requests = [], call = { type: 'function_call', call_id: 'c1', name: 'studio_list', arguments: '{}' };
+  const replies = [{ id: 'r1', output: [call] }, { id: 'r2', output: [{ type: 'message', content: [{ type: 'output_text', text: 'Done.' }] }] }];
+  const fetchImpl = async (url, init) => { requests.push({ url, headers: init.headers, body: JSON.parse(init.body) }); return { ok: true, json: async () => replies.shift() }; };
+  const text = await runAgent({ prompt: 'go', instructions: 'x', model: 'local', baseUrl: 'http://localhost:11434/v1', tools: openAiTools('responses', 'core'), fetchImpl, callTool: async () => ({ projects: [] }) });
+  assert.equal(text, 'Done.'); assert.equal(requests[0].url, 'http://localhost:11434/v1/responses');
+  assert.ok(!('Authorization' in requests[0].headers)); assert.ok(requests[0].body.tools.length < agentTools.length / 2, 'a small model gets the short list');
+  assert.ok(!('previous_response_id' in requests[1].body)); assert.deepEqual(requests[1].body.input.slice(0, 2), [{ role: 'user', content: 'go' }, call]);
+  assert.equal(requests[1].body.input[2].type, 'function_call_output');
+});
+
 test('codex-setup merges one managed block, installs skills and uninstalls cleanly', async () => {
   const home = await temp();
   const env = { CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config') };

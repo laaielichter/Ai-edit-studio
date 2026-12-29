@@ -1,4 +1,4 @@
-# AI Edit Studio — agent- en vibe-editinterface — Director 0.21
+# AI Edit Studio — agent- en vibe-editinterface — Director 0.22
 
 > **Nieuw in 0.20 (73 tools) — montages in montages, HDR en bewegende maskers.** `studio_nest {action:"nest", clips:[…], name}` maakt
 > van shots naast elkaar een eigen project en hier één clip; `action:"insert", from:"<projectId>", at` zet een bestaand project erin. Daarna
@@ -68,8 +68,7 @@
 > `trap`, `house`, `lofi`, `synthwave`, `cinematic`; sferen `uplifting`, `emotional`, `epic`, `dark`, `chill`, `dreamy`)
 > precies zo lang als de edit, met drops exact op opgegeven tijden (`drops:"auto"` = markers "drop" of de knip na de
 > hook en rond 60 %) en een slotklap op het einde; exacte beatgrid voor `beat_sync`; `seed` geeft dezelfde of een
-> nieuwe variant; `stems:true`; `dryRun`. `action:"use"` = eigen bestand (ook van Suno/Udio), `action:"elevenlabs"`
-> = online met de eigen sleutel van de gebruiker (alleen prompt + lengte gaan het internet op).
+> nieuwe variant; `stems:true`; `dryRun`. `action:"use"` = eigen bestand (ook van Suno/Udio).
 >
 > **Nieuw in 0.9 (56 tools) — afwerking.** `studio_lut` (LUT's, ingebouwd of eigen .cube, met voorbeeld voor/na),
 > `studio_color_match` (automatische kleur of camera's matchen), `studio_stabilize`, `studio_music_fit` (muziek op

@@ -9,7 +9,7 @@
 <body>
 <a class="skip" href="#app">Skip to the editor</a>
 <header class="topbar">
-  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.21</small></a>
+  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.22</small></a>
   <div class="project-bar" id="project-bar" hidden>
     <span id="project-title" class="project-title"></span>
     <span id="revision" class="chip" title="Saved revision"></span>
@@ -44,7 +44,7 @@
         <button id="welcome-timeline" class="ghost big" title="From Premiere, Resolve, Final Cut or another editor">Open a timeline</button>
         <button id="welcome-agent" class="ghost big">Connect your agent</button><a class="ghost big" href="launch.html">Product page ↗</a></div>
       <ul class="proof">
-        <li><b>100% local</b> No upload, no account, originals stay untouched</li>
+        <li><b>Free and 100% local</b> No upload, no account, originals stay untouched</li>
         <li><b>Agent-native</b> 73 tools via MCP, HTTP/OpenAPI and CLI · atomic edits, storyboard & review</li>
         <li><b>Edit once</b> 16:9, 9:16, 1:1, 4:5 and WhatsApp from one timeline · up to 20 minutes</li>
       </ul>
@@ -315,12 +315,6 @@
           <div class="two"><label>Drops at · s <small>auto = from your cuts and markers</small><input id="mg-drops" placeholder="auto" maxlength="80"></label><label>Ending<select id="mg-ending"><option value="hit">Final hit</option><option value="fade">Fade out</option></select></label></div>
           <div class="row-actions"><button id="mg-compose" class="secondary" type="button">🎵 Compose</button><button id="mg-variation" class="ghost" type="button" title="Same style, a new melody and groove">🎲 New variation</button><label class="toggle"><input id="mg-stems" type="checkbox"> Stems</label></div>
           <p id="mg-info" class="muted small"></p>
-          <details class="mg-online"><summary>Online: ElevenLabs Music <small>your API key</small></summary>
-            <p class="help">Only the text prompt and the length are sent; your video never leaves this computer. Uses your ElevenLabs credits.</p>
-            <label>Prompt <small>empty = made from the style, mood and drops above</small><textarea id="mg-prompt" rows="3" maxlength="4000" placeholder="e.g. energetic future bass with a big drop, no vocals"></textarea></label>
-            <label>API key <small id="mg-key-state"></small><span class="file-row"><input id="mg-key" type="password" autocomplete="off" placeholder="xi-…"><button id="mg-key-save" class="ghost" type="button">Save key</button></span></label>
-            <button id="mg-eleven" class="secondary wide" type="button">Generate with ElevenLabs</button>
-          </details>
         </section>
         <label>File <small>your own track (also downloads from Suno, Udio…)</small><span class="file-row"><input id="music" placeholder="Local audio file"><button type="button" class="ghost" data-choose="music">Choose…</button></span></label>
         <label class="range-label">Music volume <output id="musicGain-out"></output><input id="musicGain" type="range" min="0" max="100" value="24"></label>
@@ -423,6 +417,7 @@
         <label class="toggle"><input id="exportPortrait" type="checkbox"> 4:5 portrait</label>
         <label class="toggle"><input id="exportShare" type="checkbox" checked> WhatsApp · max. 16 MiB</label>
         <label class="toggle"><input id="exportHdr" type="checkbox"> HDR (HLG) <small>10 bit, for HDR screens · slower</small></label>
+        <label class="toggle"><input id="exportHdr10" type="checkbox"> HDR10 4K (PQ) <small>for TVs and players that ask for HDR10 · slow</small></label>
         <label class="toggle"><input id="exportStems" type="checkbox"> Audio stems <small>dialogue, voice, music, effects, mix · WAV</small></label>
         <button id="export-2" class="primary wide" type="button">Export package ↗</button>
         <h3>Smart reframe</h3>

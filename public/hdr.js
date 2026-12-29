@@ -50,6 +50,9 @@ export const sdrToHlg = (r, g, b) => nitsToHlg(...to2020([r, g, b].map(light)).m
 export const hlgToSdr = (r, g, b) => to709(hdrToNits('hlg', r, g, b).map(v => v / REFERENCE_WHITE)).map(v => Math.min(1, Math.max(0, v)) ** (1 / GAMMA));
 /** PQ → HLG; what is brighter than the 1000 nits of HLG keeps its colour and stops there. */
 export const pqToHlg = (r, g, b) => { const n = hdrToNits('pq', r, g, b), top = Math.max(1, Math.max(...n) / PEAK); return nitsToHlg(...n.map(v => v / top)); };
+const nitsToPq = n => { const y = (Math.min(10000, Math.max(0, n)) / 10000) ** 0.1593017578125; return ((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y)) ** 78.84375; };
+/** HLG → PQ with the same light on a 1000-nit display (reference white 203 nits, signal 0.58). */
+export const hlgToPq = (r, g, b) => hdrToNits('hlg', r, g, b).map(nitsToPq);
 /**
  * A colour function made for SDR (a grade, a .cube look) for the HLG picture: up to reference white it gives exactly the
  * SDR result; `highlights` keeps what is brighter, in the colour the function gives that hue at full brightness.
