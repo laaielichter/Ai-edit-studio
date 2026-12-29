@@ -3,9 +3,13 @@
 name: CI
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main] # other branches are tested once, through their pull request
   pull_request:
   workflow_dispatch:
+# A new push to a pull request stops the run of the previous one; every push to main is tested to the end.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
