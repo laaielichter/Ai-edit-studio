@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/site/assets/icon.png" alt="AI Edit Studio icon" width="96" height="96"></p>
 
-# AI Edit Studio — Director 0.19
+# AI Edit Studio — Director 0.21
 <p align="center"><b>The video editor your AI agent can really use. And so can you.</b><br>72 editing tools for any agent, one timeline for people, everything on your own computer.</p>
-<p align="center"><a href="https://laaielichter.github.io/Ai-edit-studio/">Website</a> · <a href="#quick-start">Quick start</a> · <a href="docs/INTEGRATIONS.md">Connect your agent</a> · <a href="docs/WHATS-NEW.md">What's new</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="https://laaielichter.github.io/Ai-edit-studio/">Website</a> · <a href="#the-app">Download the app</a> · <a href="#quick-start">Quick start</a> · <a href="docs/INTEGRATIONS.md">Connect your agent</a> · <a href="docs/WHATS-NEW.md">What's new</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center"><a href="https://www.npmjs.com/package/ai-edit-studio"><img src="https://img.shields.io/npm/v/ai-edit-studio?style=flat-square&color=ff603d" alt="npm version"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Ai-edit-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-202220?style=flat-square" alt="License: MIT"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/laaielichter/Ai-edit-studio/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=507553" alt="Good first issues"></a> <a href="https://github.com/laaielichter/Ai-edit-studio/stargazers"><img src="https://img.shields.io/github/stars/laaielichter/Ai-edit-studio?style=social" alt="GitHub stars"></a></p>
 
@@ -11,9 +11,28 @@
 A **local-first video editor** for AI agents and the people they work with. One engine, the same 72 tools over MCP, HTTP,
 OpenAPI and the command line, and a pro timeline in your browser. Your footage never leaves your machine; originals are only read.
 
+## The app
+
+A free app for Windows and Mac. Drop your clips in, edit alone or tell the assistant what you want. FFmpeg is inside, so
+there is nothing else to install. No account, no watermark, no subscription.
+
+| | Download | First start |
+| --- | --- | --- |
+| **Windows** 10 and 11 | [**AI-Edit-Studio-Windows.exe**](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Windows.exe) | “Windows protected your PC”: choose **More info → Run anyway** |
+| **Mac** with an Apple chip (M1 and later) | [**AI-Edit-Studio-Mac-arm64.dmg**](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-arm64.dmg) | Drag it to Applications and open it once. Then **System Settings → Privacy & Security → Open Anyway** |
+| **Mac** with an Intel chip | [**AI-Edit-Studio-Mac-x64.dmg**](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-x64.dmg) | The same |
+
+The question on the first start is there because the app has no paid certificate from Microsoft or Apple. The installers are built
+from this source by [GitHub Actions](.github/workflows/desktop.yml), and `SHA256SUMS.txt` in the
+[release](https://github.com/laaielichter/Ai-edit-studio/releases/latest) has their checksums. The Mac app needs macOS 13 or later.
+
+**The assistant** (💬, or the Agent tab) works in the same timeline you see. It runs on your own Claude Code, on a free model on your
+computer (Ollama, LM Studio), or on your own key for Claude, OpenAI or OpenRouter. Every answer that changes the edit has one
+**Undo this**. Other agents on your computer connect with one click: *Connect the agent apps on this computer*.
+
 ## Quick start
 
-You need [Node.js 20+](https://nodejs.org) and [FFmpeg](https://ffmpeg.org/download.html).
+The app has everything. For the command line and for agents without the app you need [Node.js 20+](https://nodejs.org) and [FFmpeg](https://ffmpeg.org/download.html).
 
 **For an agent** (any MCP client; this line is for Claude Code, the others are in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)):
 

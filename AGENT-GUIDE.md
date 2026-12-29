@@ -1,4 +1,4 @@
-# AI Edit Studio — agent- en vibe-editinterface — Director 0.19
+# AI Edit Studio — agent- en vibe-editinterface — Director 0.21
 
 > **Nieuw in 0.19 (72 tools) — kleur en effecten.** `studio_effects` legt lagen over de montage: `{action:"add",
 > effect:{type, clip?|at, end, amount|keys, mask?}}` of een look `{action:"preset", preset:"beat-punch", on:"beats", every:4}`.

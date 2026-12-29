@@ -3,6 +3,13 @@
 The highlights per version, newest first. The [README](../README.md) has the newest one, and every change is in the
 [CHANGELOG](../CHANGELOG.md).
 
+## 0.21 — the app
+
+- **A free app for Windows and Mac** — FFmpeg inside, nothing else to install. Your clips stay where they are.
+- **An assistant next to the timeline** — on your own Claude Code, a free model on your computer, or your own key. Every
+  answer that changes the edit can be undone with one click.
+- **Your agents connected with one click** — Claude Code, Codex, Claude Desktop and Cursor.
+
 ## 0.18 — camera points
 
 - **Move and zoom freely inside a shot** — set points for zoom and place; the camera glides between them. They stay right

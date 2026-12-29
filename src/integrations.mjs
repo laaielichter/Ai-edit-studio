@@ -8,6 +8,7 @@ import path from 'node:path';
 import { PROJECT_ROOT, StudioError } from './paths.mjs';
 import { readUserSettings, userSettingsFile } from './settings.mjs';
 import { STUDIO_VERSION } from './agent-tools.mjs';
+import { nodeRuntime } from './runtime.mjs';
 
 export const SKILL_PREFIX = 'ai-edit-studio-';
 const BEGIN = '# >>> ai-edit-studio (managed by `node cli.mjs codex-setup`; edit there, not here) >>>';
@@ -21,11 +22,12 @@ export const codexPaths = (env = process.env, home = os.homedir()) => {
   return { codex, config: path.join(codex, 'config.toml'), skills: path.join(home, '.agents', 'skills') };
 };
 
-export function codexBlock({ node = process.execPath, launcher }) {
+export function codexBlock({ node = process.execPath, launcher, env = {} }) {
   return [BEGIN,
     '[mcp_servers.ai-edit-studio]',
     `command = ${toml(node)}`,
     `args = [${toml(launcher)}]`,
+    ...(Object.keys(env).length ? [`env = { ${Object.entries(env).map(([k, v]) => `${k} = ${toml(v)}`).join(', ')} }`] : []),
     'startup_timeout_sec = 30',
     'tool_timeout_sec = 300   # studio_wait long-polls up to 280 s',
     END].join('\n');
@@ -68,7 +70,7 @@ export function checkDataRoot(dataRoot) {
  * mode "uninstall" → remove the config block and skills
  * Every mode except uninstall records the engine location in the settings file for the plugin bootstrap.
  */
-export async function codexSetup({ mode = 'full', dataRoot, dryRun = false, env = process.env, platform = process.platform, home = os.homedir(), engine = PROJECT_ROOT, node = process.execPath } = {}) {
+export async function codexSetup({ mode = 'full', dataRoot, dryRun = false, env = process.env, platform = process.platform, home = os.homedir(), engine = PROJECT_ROOT, node = process.execPath, nodeEnv = nodeRuntime().env } = {}) {
   if (!['full', 'plugin', 'uninstall'].includes(mode)) throw new StudioError('INVALID_ARGUMENTS', 'mode: full, plugin or uninstall.');
   const where = codexPaths(env, home);
   const launcher = path.join(engine, 'plugin', 'mcp-launch.mjs');
@@ -79,7 +81,7 @@ export async function codexSetup({ mode = 'full', dataRoot, dryRun = false, env 
   }
   const skillNames = (await fs.readdir(path.join(engine, 'skills'), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name);
   const before = await readOr(where.config, '');
-  const after = mergeCodexConfig(before, mode === 'full' ? codexBlock({ node, launcher }) : null);
+  const after = mergeCodexConfig(before, mode === 'full' ? codexBlock({ node, launcher, env: nodeEnv }) : null);
   const skillDirs = skillNames.map(n => path.join(where.skills, SKILL_PREFIX + n));
   const plan = {
     mode, engine, codexHome: where.codex,

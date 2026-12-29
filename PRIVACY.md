@@ -8,6 +8,11 @@
 - **Network use happens only when you ask for it:** the optional speech setup downloads whisper.cpp (GitHub) and a
   model (Hugging Face); optional online music generation sends only your text prompt and the length to ElevenLabs,
   with your own key (stored locally in the data folder, or read from `ELEVENLABS_API_KEY`).
+- **The Windows and Mac app** asks GitHub for the newest version when it starts, and on Windows downloads it. GitHub sees your IP
+  address, as with any download. Turn it off in the Help menu.
+- **The assistant** in the editor does nothing until you choose who helps. With Ollama, LM Studio or your own server at home everything
+  stays there. With Claude Code, Claude, OpenAI or OpenRouter, that provider gets your words, tool results and the still frames
+  it looks at, not your video files. A key you paste is kept in a file in your data folder that no tool or agent answer shows.
 - **AI agents:** if you connect a cloud agent (Claude, OpenAI Codex, the OpenAI API…), that agent's provider receives
   your prompts and the tool results — project paths, settings, transcripts/captions and the preview frames or
   storyboards it asks for — under your own account and that provider's privacy terms. Video and audio files are

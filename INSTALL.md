@@ -3,6 +3,19 @@
 A local video editor for you **and** your AI agents (Claude Code, OpenAI Codex, Claude Desktop, Cursor, your own
 OpenAI agents). Your footage never leaves your computer.
 
+## The app (easiest)
+
+- **Windows 10 and 11:** download [AI-Edit-Studio-Windows.exe](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Windows.exe) and run it. If Windows says it
+  protected your PC, choose **More info → Run anyway**. The app updates itself.
+- **Mac, macOS 13 or later:** download the disk image for an [Apple chip](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-arm64.dmg) or an
+  [Intel chip](https://github.com/laaielichter/Ai-edit-studio/releases/latest/download/AI-Edit-Studio-Mac-x64.dmg), drag the app to Applications and open it once. Then choose
+  **System Settings → Privacy & Security → Open Anyway**. The app tells you when there is a new version.
+
+Node.js and FFmpeg are inside. To let the agent apps on your computer use it: Agent tab → **Connect the agent apps on this
+computer**. Projects go to `Videos/AI Edit Studio` (`Movies` on a Mac); change that in the File menu.
+
+The rest of this page is for the download zip, without the app.
+
 ## Windows
 
 1. Unzip `AI-Edit-Studio-<version>.zip` to a permanent place, e.g. `D:\Apps\AI-Edit-Studio` (not Downloads).

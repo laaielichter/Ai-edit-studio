@@ -9,7 +9,7 @@
 <body>
 <a class="skip" href="#app">Skip to the editor</a>
 <header class="topbar">
-  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.19</small></a>
+  <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true">▸</span><span class="brand-name">AI EDIT <b>STUDIO</b></span><small>DIRECTOR 0.21</small></a>
   <div class="project-bar" id="project-bar" hidden>
     <span id="project-title" class="project-title"></span>
     <span id="revision" class="chip" title="Saved revision"></span>
@@ -22,6 +22,7 @@
       <button id="redo" class="tool" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
       <button id="save" class="ghost" title="Save (Ctrl+S)">Save</button>
       <button id="auto-edit-open" class="magic" title="Director mode: one click from footage to a finished, platform-ready edit">✦ Auto-edit</button>
+      <button id="assistant-open" class="secondary" title="Tell the assistant what you want; it edits while you watch">💬 Assistant</button>
       <button id="preview" class="secondary" title="Rendered preview with look, text and mix (Ctrl+Enter)">▷ Preview</button>
       <button id="export" class="primary" title="Export the selected package">Export ↗</button>
     </div>
@@ -434,13 +435,30 @@
       </div>
 
       <div class="tab-body form" data-panel="agent" hidden>
-        <h3>Vibe-edit with your agent</h3>
+        <h3>Edit together <small id="assistant-who"></small></h3>
+        <ol id="assistant-log" class="chat" role="log" aria-live="polite" hidden></ol>
+        <div id="assistant-ideas" class="chat-ideas"></div>
+        <label class="chat-input">What do you want to make or change?<textarea id="assistant-text" maxlength="8000" rows="3" placeholder="Make a 30 s teaser: strongest moment first, cuts on the beat, bold captions."></textarea></label>
+        <div class="row-actions"><button id="assistant-send" class="primary" type="button">Send</button><button id="assistant-stop" class="secondary" type="button" hidden>Stop</button><button id="assistant-clear" class="ghost" type="button" hidden>New chat</button></div>
+        <p id="assistant-privacy" class="help"></p>
+        <details id="assistant-setup"><summary>Who helps you</summary>
+          <label>Assistant<select id="assistant-provider"></select></label>
+          <p id="assistant-help" class="help"></p>
+          <label id="assistant-url-row" hidden>Address of the server<input id="assistant-url" type="url" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"></label>
+          <label id="assistant-key-row" hidden>API key<input id="assistant-key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>Model<input id="assistant-model" list="assistant-models" maxlength="200" spellcheck="false"></label><datalist id="assistant-models"></datalist>
+          <button id="assistant-save" class="secondary wide" type="button">Use this assistant</button>
+        </details>
+        <details><summary>Work from another agent app</summary>
+        <p class="help">Claude Code, Codex, Claude Desktop and Cursor can edit here too, from their own window.</p>
+        <button class="secondary wide connect-apps" type="button">Connect the agent apps on this computer</button><ul class="connect-result"></ul>
         <label>What do you want to make?<textarea id="brief" maxlength="2000" rows="4" placeholder="Make a 30 s teaser: strongest moment first, cuts on the beat, vertical version with bold captions."></textarea></label>
         <button id="copy-agent-brief" class="primary wide" type="button">Copy the brief for your agent</button>
         <h3>Connect</h3>
         <div class="seg wide" role="group" id="agent-client"><button data-client="claude-code" class="active">Claude Code</button><button data-client="desktop">MCP JSON</button><button data-client="http">HTTP / OpenAPI</button><button data-client="cli">Terminal</button></div>
         <pre id="agent-config" class="code"></pre>
         <button id="copy-agent-config" class="ghost wide" type="button">Copy</button>
+        </details>
         <h3>Recipes <small>multi-step, one click</small></h3>
         <div id="recipe-list" class="recipe-list"></div>
         <div id="recipe-run" class="recipe-run" hidden></div>
@@ -549,8 +567,10 @@
 </dialog>
 
 <dialog id="agent-dialog"><div class="dialog-heading"><div><p class="eyebrow">AGENT</p><h2>Let your agent edit with you</h2></div><button type="button" class="tool" data-close aria-label="Close">×</button></div>
-  <ol class="steps-list"><li>Copy the configuration below into your agent (Claude Code, Claude Desktop, Codex, Cursor, any MCP client — or any HTTP agent via OpenAPI).</li><li>Open a project and copy the brief from the <b>Agent</b> tab.</li><li>Watch live: every agent change shows up as a revision in <b>History</b> and can be rolled back.</li></ol>
-  <pre id="agent-config-dialog" class="code"></pre><button id="copy-agent-config-dialog" class="primary wide" type="button">Copy configuration</button>
+  <ol class="steps-list"><li>Connect the agent you already use. Any MCP client works, and any HTTP agent via OpenAPI.</li><li>Open a project and tell your agent what you want to make, or use the assistant in the <b>Agent</b> tab.</li><li>Watch live: every agent change shows up as a revision in <b>History</b> and can be rolled back.</li></ol>
+  <button class="primary wide connect-apps" type="button">Connect the agent apps on this computer</button><ul class="connect-result"></ul>
+  <p class="help">Or add it yourself:</p>
+  <pre id="agent-config-dialog" class="code"></pre><button id="copy-agent-config-dialog" class="ghost wide" type="button">Copy configuration</button>
 </dialog>
 
 <input id="asset-picker" type="file" hidden>

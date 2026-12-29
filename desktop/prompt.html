@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-U4oBjAP+AH5v3D1XqY4D+Voj1iGgQJBKiD3d/fimack='">
+<title>AI Edit Studio</title>
+<style>
+  body { margin: 0; padding: 22px; background: #11171a; color: #e8ebe6; font: 14px/1.5 system-ui, sans-serif; }
+  label { display: block; margin-bottom: 12px; }
+  input { box-sizing: border-box; width: 100%; margin-top: 8px; padding: 9px 11px; border: 1px solid #33403f; border-radius: 6px; background: #0b0f11; color: inherit; font: inherit; }
+  input:focus { outline: 2px solid #e4f59a; }
+  div { display: flex; justify-content: flex-end; gap: 8px; }
+  button { padding: 8px 18px; border: 1px solid #33403f; border-radius: 6px; background: none; color: inherit; font: inherit; }
+  button[type=submit] { background: #e4f59a; color: #10150b; border-color: #e4f59a; font-weight: 600; }
+</style></head>
+<body><form><label><span></span><input autofocus maxlength="200"></label><div><button type="button"></button><button type="submit">OK</button></div></form>
+<script>
+const input = document.querySelector('input');
+ask.question().then(q => { document.querySelector('span').textContent = q.message; document.querySelector('button').textContent = q.cancel; input.value = q.value; input.select(); });
+document.querySelector('form').onsubmit = e => { e.preventDefault(); ask.answer(input.value); };
+document.querySelector('button').onclick = () => ask.answer(null);
+document.onkeydown = e => { if (e.key === 'Escape') ask.answer(null); };
+</script></body></html>

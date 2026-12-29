@@ -18,6 +18,15 @@ Set up every agent app at once: `node cli.mjs install` (see INSTALL.md). The ser
 the hidden daemon when needed; HTTP callers start it with `node server.mjs` or the start script.
 Send `X-Studio-Client: <your-agent-name>` on HTTP calls: the editor shows your name on every revision.
 
+## New in 0.21 — the app
+
+- People can now install a Windows or Mac app (`desktop/`). It runs this same engine on the same port and data folder, so an agent and
+  the app work in one project. In the app, Agent tab → **Connect the agent apps on this computer** writes your MCP configuration;
+  the command is then the app's own program with `ELECTRON_RUN_AS_NODE=1`, and no Node.js is needed.
+- Edits by the author `assistant` come from the chat in the editor (`src/assistant.mjs`). It uses the same tools as you: read the
+  newest revision before you edit.
+- Working on the app: `cd desktop && npm ci && npm run prepare-engine && npm start`; `npm run smoke` uses it like a person would.
+
 ## New in 0.19 — colour and effects (72 tools)
 
 - `studio_effects` puts layers over the edit: `{action:"add", effect:{type, clip?|at, end, amount|keys, mask?}}`, or a look:

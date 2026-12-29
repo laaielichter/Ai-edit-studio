@@ -1,0 +1,33 @@
+appId: io.github.laaielichter.ai-edit-studio
+productName: AI Edit Studio
+copyright: Copyright © laaielichter
+directories: { output: dist, buildResources: build }
+files: [main.mjs, menu.mjs, engine-process.mjs, preload.cjs, prompt.html, prompt-preload.cjs, package.json, build/icon.png]
+extraResources:
+  # Real files, not inside the app archive: agents start mcp.mjs from here and FFmpeg must be a program on disk.
+  - { from: engine, to: engine, filter: ['**/*'] }
+electronLanguages: [en, en-US, nl]
+publish: { provider: github, owner: laaielichter, repo: Ai-edit-studio }
+fileAssociations:
+  - { ext: [mp4, mov, mkv, webm], name: Video, role: Editor, rank: Alternate }
+win:
+  target: [nsis]
+  artifactName: AI-Edit-Studio-Windows.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+mac:
+  target: [dmg]
+  artifactName: AI-Edit-Studio-Mac-${arch}.${ext}
+  category: public.app-category.video
+  # "-" is an ad-hoc signature: free, no Apple account. Set CSC_LINK and drop this line once there is a certificate.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+dmg:
+  title: AI Edit Studio
+  contents:
+    - { x: 140, y: 200 }
+    - { x: 400, y: 200, type: link, path: /Applications }
