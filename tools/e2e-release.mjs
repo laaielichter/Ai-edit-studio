@@ -45,7 +45,8 @@ check(installer.status === 0, 'installer exited 0');
 const config = await fs.readFile(path.join(env.CODEX_HOME, 'config.toml'), 'utf8');
 check(/\[mcp_servers\.ai-edit-studio\]/.test(config), 'Codex config has the MCP server');
 const skills = await fs.readdir(path.join(home, '.agents', 'skills'));
-check(skills.filter(n => n.startsWith('ai-edit-studio-')).length === 6, 'six Codex skills installed');
+const shipped = (await fs.readdir(path.join(engine, 'skills'), { withFileTypes: true })).filter(d => d.isDirectory());
+check(shipped.length > 0 && skills.filter(n => n.startsWith('ai-edit-studio-')).length === shipped.length, `all ${shipped.length} Codex skills installed`);
 
 async function mcp(command, args, label) {
   const child = spawn(command, args, { env, cwd: work });
