@@ -31,3 +31,7 @@ function frame(now){if(!running)return;elapsed=(now-start)%16000;head.style.left
 function pause(){running=false;cancelAnimationFrame(raf);editor.classList.remove('is-playing');play.setAttribute('aria-pressed','false');play.setAttribute('aria-label','Play timeline illustration');play.replaceChildren(Object.assign(document.createElement('span'),{className:'play-symbol'}));}
 play.addEventListener('click',()=>{if(running){pause();return;}running=true;start=performance.now()-elapsed;editor.classList.add('is-playing');play.setAttribute('aria-pressed','true');play.setAttribute('aria-label','Pause timeline illustration');play.replaceChildren(Object.assign(document.createElement('span'),{className:'pause-symbol'}));raf=requestAnimationFrame(frame);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+const look=document.querySelector('#look-image'), compare=document.querySelector('#compare'), range=document.querySelector('#compare-range');
+range.addEventListener('input',()=>compare.style.setProperty('--at',`${range.value}%`));
+const lookButtons=[...document.querySelectorAll('[data-look]')];
+for(const button of lookButtons)button.addEventListener('click',()=>{for(const b of lookButtons)b.setAttribute('aria-pressed',String(b===button));look.src=`assets/looks/${button.dataset.look}.webp`;look.alt=`The same still with the look ${button.textContent}`;document.querySelector('#look-name').textContent=button.textContent.toUpperCase();});

@@ -16,7 +16,7 @@ export const RELEASE_FILES = [
   'LICENSE', 'INSTALL.md', 'SUPPORT.md', 'README.md', 'AGENTS.md', 'AGENT-GUIDE.md', 'CHANGELOG.md', 'ROADMAP.md', 'BENCHMARKS.md', 'COMPETITION.md', 'TROUBLESHOOTING.md', 'PRIVACY.md', 'THIRD-PARTY-NOTICES.md',
   'Install-AI-Edit-Studio.cmd', 'install.ps1', 'install.sh', 'start.sh',
   'Start-AI-Edit-Studio.cmd', 'Start-Game-Trailer-Studio.cmd', 'Start-Game-Trailer-Studio.ps1', 'Start-Game-Trailer-Studio.vbs',
-  'docs/INTEGRATIONS.md', 'docs/README.nl.md',
+  'docs/INTEGRATIONS.md', 'docs/README.nl.md', 'docs/WHATS-NEW.md',
 ];
 export const RELEASE_DIRS = ['src', 'public', 'plugin', 'plugins', 'skills', 'agents', '.claude-plugin', '.agents', 'examples/openai'];
 const EXECUTABLE = new Set(['install.sh', 'start.sh']);
