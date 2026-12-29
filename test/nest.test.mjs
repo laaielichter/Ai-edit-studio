@@ -125,7 +125,8 @@ test('HDR footage: read from the file, and turned into the right picture', { ski
   }
   // Reference white (75 % HLG, 58 % PQ) is 203 nits in both: the same bright grey, below white.
   const [h] = hdrToSdr('hlg', 0.75, 0.75, 0.75), [q] = hdrToSdr('pq', 0.581, 0.581, 0.581); near(h, q, 0.02); assert.ok(h > 0.8 && h < 0.97, `${h}`);
-  solid('hlg.mp4', '0xbfbfbf', 2, ['-color_trc', 'arib-std-b67', '-color_primaries', 'bt2020', '-colorspace', 'bt2020nc']);
+  // The tags sit on the pictures: FFmpeg 8 takes them from there and ignores the options of the encoder.
+  solid('hlg.mp4', '0xbfbfbf', 2, ['-vf', 'format=yuv420p,setparams=range=tv:color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc']);
   const project = await studio.createProject({ name: 'HDR', inputs: [file('hlg.mp4')] });
   assert.equal(project.sources[0].hdr, 'hlg');
   await studio.editProject(project.id, { revision: 1, operations: [{ op: 'replace', clips: [{ sourceIndex: 0, start: 0, end: 1.5 }] }, { op: 'set_options', options: plain }] });
