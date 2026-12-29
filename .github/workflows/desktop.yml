@@ -56,6 +56,9 @@ jobs:
           "$src/build/bin/whisper-cli" --help > /dev/null
           echo "WHISPER_CLI=$src/build/bin/whisper-cli" >> "$GITHUB_ENV"
       - name: Build the installer
+        env:
+          # electron-builder skips signing in pull requests to protect certificates. Ours is the free "ad-hoc" signature: no secret.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: node build.mjs --arch ${{ matrix.arch }}
         working-directory: desktop
       - name: Install and use the app (Windows)
