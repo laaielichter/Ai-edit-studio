@@ -24,7 +24,7 @@ export function wholePath(env = process.env, platform = process.platform, home =
 }
 
 export async function startEngine({ engineDir, port, version, logFile, env = {} }) {
-  const running = await health(port);
+  const running = await health(port) ?? await health(port, 10_000); // the second time for a busy computer
   if (running?.version === version) return { owned: false, health: running, stop: async () => {} };
   if (running) {
     // An older or newer engine on our port. It tells its process id since 0.20; two engines on one data folder would

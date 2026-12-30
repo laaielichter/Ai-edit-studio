@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.22.1 — the first download with the Windows and Mac apps (73 tools)
 
+- **The apps for Windows and Mac are in the download now.** Building them on GitHub took several tries, so 0.21.0 and 0.22.0 came out on
+  npm first. A release now takes the apps that were already built and tried from the same files, and tries again every two hours.
+- **`add_effect` with a preset** says to use `studio_effects`, in the error and in the tool's description. Thanks to @Aaqibhafeezkhan.
+- Fixed: on a very busy computer an agent could start a second engine next to the one of the app, and that one stayed when you closed the app.
 - **[A glossary](docs/GLOSSARY.md)** explains 32 editing words in plain language, with where to find each one in the studio. Thanks to
   @sapeya-dev for writing it.
 

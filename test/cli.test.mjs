@@ -4,7 +4,9 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import http from 'node:http';
+import { once } from 'node:events';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { agentTools, runStudioCommand } from '../src/agent-tools.mjs';
@@ -319,4 +321,21 @@ test('the documented setup options are still accepted (#170)', () => {
   assert.throws(() => checkSetupFlags('install', { 'data-root': false }), error => error.code === 'INVALID_DATA_ROOT');
   assert.throws(() => checkSetupFlags('codex-setup', { 'no-claude': true }), error => error.code === 'UNKNOWN_FLAG'
     && /--data-root <folder>, --plugin, --uninstall, --dry-run/.test(error.message));
+});
+
+test('an engine that is slow to answer is not joined by a second one', async t => {
+  const dataRoot = fsSync.mkdtempSync(path.join(os.tmpdir(), 'aes-slow-engine-'));
+  let first = true;
+  const busy = http.createServer((request, response) => {
+    const answer = () => response.end(JSON.stringify(request.url.endsWith('/health') ? { ok: true, service: 'AI Edit Studio', schemaVersion: 2 } : { jobs: [] }));
+    if (first) { first = false; setTimeout(answer, 2_000); } else answer();
+  });
+  await new Promise(resolve => busy.listen(0, '127.0.0.1', resolve));
+  t.after(() => { busy.closeAllConnections(); busy.close(); fsSync.rmSync(dataRoot, { recursive: true, force: true }); });
+  const child = spawn(process.execPath, [path.join(ROOT, 'cli.mjs'), 'jobs'], {
+    env: { ...process.env, GAME_TRAILER_STUDIO_DATA_ROOT: dataRoot, GAME_TRAILER_STUDIO_PORT: String(busy.address().port) }, stdio: 'ignore',
+  });
+  const [code] = await once(child, 'exit');
+  assert.equal(code, 0);
+  assert.equal(fsSync.existsSync(path.join(dataRoot, 'logs', 'server.log')), false, 'no second engine was started');
 });

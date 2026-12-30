@@ -154,13 +154,13 @@ export async function api(pathname, { method = 'GET', body, start = true, timeou
   }
 }
 
-async function health() {
+async function health(timeoutMs = 800) {
   // Build the URL outside the try: the catch below means "no server is running",
   // and swallowing INVALID_PORT there made the CLI start a doomed daemon and
   // point at server.log instead of telling the user about the bad variable (#133).
   const url = `${apiRoot()}/health`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 800);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       signal: controller.signal,
@@ -187,7 +187,9 @@ async function startDaemon() {
   // Validate before any file is created or a server is spawned: a bad port is a
   // CLI argument error, not a failed startup (#133).
   serverPort();
-  if (await health()) return;
+  // No answer can also mean a busy computer. A second engine would take over the port and the projects once the first one
+  // closes, so ask again with more patience; without an engine the second question is refused at once.
+  if (await health() || await health(10_000)) return;
   await ensureDataRoot(0);
   const logRoot = safeResolveWithin(DATA_ROOT, 'logs');
   fs.mkdirSync(logRoot, { recursive: true });
