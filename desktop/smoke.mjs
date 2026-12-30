@@ -29,15 +29,17 @@ if (packaged && process.platform !== 'linux') {
   check(/ libx264 /.test(has('-encoders')) && / libx265 /.test(has('-encoders')) && / drawtext /.test(has('-filters')) && / lut3d /.test(has('-filters')), 'FFmpeg can make H.264 and HDR, text and colour');
 }
 
-const app = await _electron.launch({ executablePath: program, args: [...(packaged ? [] : [HERE]), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...clips], env, timeout: 90_000 });
+// The first start of the Intel app on an Apple chip takes a minute or two on GitHub's Macs: Rosetta translates all of it first.
+const START = 300_000;
+const app = await _electron.launch({ executablePath: program, args: [...(packaged ? [] : [HERE]), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...clips], env, timeout: START });
 try {
-  const page = await app.firstWindow({ timeout: 90_000 });
+  const page = await app.firstWindow({ timeout: START });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.waitForSelector('#create-dialog[open]', { timeout: 60_000 });
+  await page.waitForSelector('#create-dialog[open]', { timeout: START });
   check((await page.locator('#selected-files').innerText()).includes('clip 2.mp4'), 'footage given to the app opens the new project window');
   check(await page.inputValue('#new-name') === 'clip 1', 'the project gets the name of the footage');
   await page.click('#create-submit');
-  await page.waitForFunction(() => document.querySelector('#preview') && !document.querySelector('#preview').disabled && document.querySelectorAll('.timeline [data-clip], .timeline .clip').length > 0, null, { timeout: 90_000 });
+  await page.waitForFunction(() => document.querySelector('#preview') && !document.querySelector('#preview').disabled && document.querySelectorAll('.timeline [data-clip], .timeline .clip').length > 0, null, { timeout: START });
   step('analysis made a first edit');
   await page.screenshot({ path: path.join(HERE, 'dist-smoke.png') });
   await page.click('#preview');
