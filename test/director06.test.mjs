@@ -40,6 +40,12 @@ test('remove_ranges cuts source ranges out of every clip, drops slivers and keep
   assert.ok(OPERATIONS.includes('remove_ranges'));
 });
 
+test('Portuguese fillers: remove hesitations but keep ordinary words', () => {
+  const words = text => text.split(' ').map(text => ({ text }));
+  assert.deepEqual(findFillers(words('Ahn, hoje éé um dia bom.'), 'pt-BR'), [0, 2]);
+  assert.deepEqual(findFillers(words('É um exemplo de como fazer isso em casa.'), 'pt'), []);
+});
+
 test('transcript helpers: fillers, pauses, phrases, captions and edit mapping', () => {
   assert.equal(words[1].text, 'um,');
   assert.deepEqual(findFillers(words, 'en'), [1, 7]);
