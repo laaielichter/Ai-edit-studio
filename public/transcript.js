@@ -5,6 +5,8 @@ import { layout, mergeRanges, LIMITS } from './edit-ops.js';
 /** Hesitation words removed by "remove fillers". Deliberately conservative: no "like", "so", "dus". */
 export const FILLERS = Object.freeze({
   en: ['um', 'umm', 'uh', 'uhh', 'uhm', 'erm', 'er', 'ah', 'ahh', 'hmm', 'hm', 'mm', 'mhm'],
+  // bare() normalizes the drawn-out Portuguese hesitation éé to ee, but é is a verb.
+  pt: ['ahn', 'ahm', 'hum', 'hmm', 'hm', 'ee'],
   nl: ['eh', 'ehm', 'euh', 'uh', 'uhm', 'ehh', 'hm', 'hmm', 'mm'],
   de: ['äh', 'ähm', 'öh', 'hm', 'hmm'], fr: ['euh', 'heu', 'hum', 'bah'], es: ['eh', 'mmm'],
 });
