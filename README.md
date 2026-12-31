@@ -191,7 +191,7 @@ Requirements: **Node 20+** and an **FFmpeg** build with libx264 (tested with FFm
 # double-click Start-Game-Trailer-Studio.vbs  (hidden server, opens the browser)
 # or:
 npm start
-node cli.mjs doctor      # checks FFmpeg, encoder, storage and the (optional) speech engine
+node cli.mjs doctor      # checks Node, FFmpeg, encoder, storage and the (optional) speech engine; --json for every detail
 node cli.mjs speech-setup --model base   # optional: local speech recognition (whisper.cpp + model, ~200 MB)
 ```
 

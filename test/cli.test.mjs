@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { agentTools, runStudioCommand } from '../src/agent-tools.mjs';
 import { checkSetupFlags, parseArguments, validatePort } from '../cli.mjs';
+import { checkSetup, formatSetup } from '../src/doctor.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -338,4 +339,54 @@ test('an engine that is slow to answer is not joined by a second one', async t =
   const [code] = await once(child, 'exit');
   assert.equal(code, 0);
   assert.equal(fsSync.existsSync(path.join(dataRoot, 'logs', 'server.log')), false, 'no second engine was started');
+});
+
+test('doctor answers in words, and doctor --json with every detail (#277)', t => {
+  const root = fsSync.mkdtempSync(path.join(os.tmpdir(), 'aes-doctor-'));
+  t.after(() => fsSync.rmSync(root, { recursive: true, force: true }));
+  const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'cli.mjs'), 'doctor', ...args], {
+    encoding: 'utf8', env: { ...process.env, GAME_TRAILER_STUDIO_DATA_ROOT: root },
+  });
+  const words = run();
+  assert.equal(words.status, 0, words.stderr || words.stdout);
+  for (const name of ['Node', 'FFmpeg', 'Encoder', 'Storage']) assert.match(words.stdout, new RegExp(`^✔ ${name} `, 'm'));
+  assert.match(words.stdout, /^[✔–] Speech /m);
+  assert.ok(words.stdout.includes(root), 'says where the data goes');
+  const json = run('--json');
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(json.stdout)), ['ok', 'tools', 'encoder', 'encoderNote', 'version', 'probeVersion', 'capabilities', 'nvencError', 'hardwareEncoders', 'storage', 'speech']);
+});
+
+test('doctor says how to fix what is missing (#277)', async () => {
+  const capabilities = { nvencReady: false, libx264: true, drawtext: true, ass: true, xfade: true };
+  const fine = {
+    node: '22.1.0', platform: 'linux', dataRoot: '/data',
+    ffmpeg: async () => ({ tools: { ffmpeg: '/usr/bin/ffmpeg' }, version: 'ffmpeg version 6.1 Copyright', encoder: 'libx264', encoderNote: null, capabilities }),
+    encoders: async () => [], storage: async () => ({ path: '/data', freeBytes: 5 * 1024 ** 3 }),
+    speech: async () => ({ ready: true, engine: 'whisper.cpp', models: [{ name: 'base' }] }),
+  };
+  const fail = code => async () => { throw Object.assign(new Error('broken'), { code }); };
+  const fixes = async changes => Object.fromEntries((await checkSetup({ ...fine, ...changes })).checks.filter(c => c.fix).map(c => [c.name, c.fix]));
+
+  assert.equal((await checkSetup(fine)).ok, true);
+  assert.deepEqual(await fixes({}), {});
+  for (const [platform, command] of [['linux', 'sudo apt install ffmpeg'], ['darwin', 'brew install ffmpeg-full'], ['win32', 'winget install Gyan.FFmpeg']]) {
+    const found = await fixes({ platform, ffmpeg: fail('DEPENDENCY_MISSING') });
+    assert.ok(found.FFmpeg.includes(command), platform);
+    assert.deepEqual(Object.keys(found), ['FFmpeg', 'Encoder'], 'the rest is still checked');
+  }
+  assert.match((await fixes({ node: '18.20.0' })).Node, /nodejs\.org/);
+  assert.match((await fixes({ storage: fail('INSUFFICIENT_FREE_SPACE') })).Storage, /Free up some space/);
+  assert.match((await fixes({ storage: fail('DATA_ROOT_UNAVAILABLE') })).Storage, /GAME_TRAILER_STUDIO_DATA_ROOT/);
+  const old = async part => ({ ...(await fine.ffmpeg()), capabilities: { ...capabilities, ...part } });
+  assert.deepEqual(Object.keys(await fixes({ ffmpeg: () => old({ drawtext: false }) })), ['FFmpeg']);
+  assert.deepEqual(Object.keys(await fixes({ ffmpeg: () => old({ libx264: false }) })), ['Encoder']);
+
+  // Speech is optional: it gets a hint, not a cross.
+  const quiet = await checkSetup({ ...fine, speech: async () => ({ ready: false, setup: 'Run speech-setup.' }) });
+  assert.equal(quiet.ok, true);
+  assert.match(formatSetup(quiet), /^– Speech .*optional.*\n +Run speech-setup\.$/m);
+  const text = formatSetup(await checkSetup({ ...fine, ffmpeg: fail('DEPENDENCY_MISSING') }));
+  assert.match(text, /^✖ FFmpeg +not found\n +Install it .*sudo apt install ffmpeg/m);
+  assert.equal(text.match(/^✖/gm).length, 2);
 });

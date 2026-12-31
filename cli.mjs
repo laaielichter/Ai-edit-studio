@@ -330,6 +330,12 @@ async function main() {
   if (command === 'studio') return print(await runStudioCommand(subcommand, flags, api), true);
 
   if (command === 'doctor') {
+    if (!jsonMode) {
+      const { checkSetup, formatSetup } = await import('./src/doctor.mjs');
+      const report = await checkSetup();
+      if (!report.ok) process.exitCode = 1;
+      return process.stdout.write(formatSetup(report));
+    }
     const info = await inspectFfmpeg({ smokeTest: true });
     const storage = await ensureDataRoot(2 * 1024 ** 3);
     const { speechStatus } = await import('./src/transcribe.mjs');
