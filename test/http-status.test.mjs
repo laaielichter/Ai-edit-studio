@@ -77,5 +77,11 @@ test('a call without a usable name says what arrived and shows a correct call', 
     // Long or many field names do not make a long message, and values are never repeated.
     const { error } = await call({ secret: 'do-not-repeat', ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`${i}-${'x'.repeat(500)}`, 1])) });
     assert.ok(error.message.length < 600, `${error.message.length} characters`); assert.ok(!error.message.includes('do-not-repeat'));
+    // Line breaks, terminal colours and invisible characters in a field name are written out, so the message stays readable.
+    const odd = await call({ 'name\u200b': 'studio_list', 'line\nbreak': 1, '\u001b[31mred': 1, 'a\u202eb': 1, '\u0000\u007f': 1 });
+    assert.equal(odd.status, 400);
+    assert.ok(odd.error.message.includes(String.raw`Received: name\u200b, line\u000abreak, \u001b[31mred, a\u202eb, \u0000\u007f.`), odd.error.message);
+    const many = await call(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [String.fromCharCode(1 + i % 8).repeat(100 + i), 1])));
+    assert.ok(many.error.message.length < 600, `${many.error.message.length} characters`);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });

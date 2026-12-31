@@ -210,7 +210,9 @@ async function routeApi(request, response, url) {
       return payload;
     };
     if (typeof name !== 'string') {
-      const fields = Object.keys(body), received = fields.slice(0, 8).map(field => field.slice(0, 40)).join(', ') + (fields.length > 8 ? ', …' : '');
+      // Control and invisible characters are written out (\u200b), so the message stays readable and shows why a name was not recognised.
+      const readable = field => field.slice(0, 40).replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, c => '\\u' + c.codePointAt(0).toString(16).padStart(4, '0')).slice(0, 40);
+      const fields = Object.keys(body), received = fields.slice(0, 8).map(readable).join(', ') + (fields.length > 8 ? ', …' : '');
       throw new StudioError('INVALID_REQUEST', `Provide name (text) and arguments (an object). Received: ${received || 'no fields'}. Example: {"name": "studio_list", "arguments": {}}`);
     }
     return json(response, 200, { ok: true, tool: name, result: await callAgentTool(name, args && typeof args === 'object' ? args : {}, local) });
