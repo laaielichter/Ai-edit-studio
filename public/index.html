@@ -559,9 +559,11 @@
 </form></dialog>
 
 <dialog id="shortcuts-dialog"><div class="dialog-heading"><div><p class="eyebrow">SHORTCUTS</p><h2>Edit with your keyboard</h2></div><button type="button" class="tool" data-close aria-label="Close">×</button></div>
+  <input id="shortcuts-search" type="text" role="searchbox" autocomplete="off" spellcheck="false" placeholder="Find a shortcut…" aria-label="Find a shortcut">
+  <p id="shortcuts-none" class="help" role="status"></p>
   <div class="shortcut-grid">
     <div><h4>Playback</h4><dl><dt>Space</dt><dd>Play / pause</dd><dt>J K L</dt><dd>Back · stop · forward (L again = faster)</dd><dt>← →</dt><dd>1 frame</dd><dt>Shift + ← →</dt><dd>1 second</dd><dt>↑ ↓</dt><dd>Previous / next cut</dd><dt>Home End</dt><dd>Start / end</dd></dl></div>
-    <div><h4>Editing</h4><dl><dt>S</dt><dd>Cut at playhead</dd><dt>Q / W</dt><dd>Trim start / end to playhead</dd><dt>Delete</dt><dd>Ripple delete (shot or I/O range)</dd><dt>Alt + ← →</dt><dd>Shot earlier / later</dd><dt>P</dt><dd>Protect / release the shot</dd><dt>V / B</dt><dd>Select / blade</dd><dt>Alt + drag</dt><dd>Slip: other footage, same length</dd></dl></div>
+    <div><h4>Editing</h4><dl><dt>S</dt><dd>Cut (split) at playhead</dd><dt>Q / W</dt><dd>Trim start / end to playhead</dd><dt>Delete</dt><dd>Ripple delete (shot or I/O range)</dd><dt>Alt + ← →</dt><dd>Shot earlier / later</dd><dt>P</dt><dd>Protect / release the shot</dd><dt>V / B</dt><dd>Select / blade</dd><dt>Alt + drag</dt><dd>Slip: other footage, same length</dd></dl></div>
     <div><h4>Marking</h4><dl><dt>I / O</dt><dd>In / out (source or timeline range)</dd><dt>X</dt><dd>Clear I/O</dd><dt>, / .</dt><dd>Insert source at playhead / at end</dd><dt>M</dt><dd>Marker</dd><dt>N</dt><dd>Snap on/off</dd></dl></div>
     <div><h4>General</h4><dl><dt>Ctrl + Z / Shift + Z</dt><dd>Undo / redo</dd><dt>Ctrl + S</dt><dd>Save</dd><dt>Ctrl + Enter</dt><dd>Render preview</dd><dt>+ / − / Shift+Z</dt><dd>Zoom / fit</dd><dt>?</dt><dd>This overview</dd></dl></div>
   </div>

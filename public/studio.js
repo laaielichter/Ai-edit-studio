@@ -18,6 +18,7 @@ import { initControl, renderControl, renderCamera, renderShotControls, renderJob
 import { initCraft, onTabCraft } from './craft.js';
 import { initEffects, renderEffects, onTabEffects, resetEffects, openEffect, followEffects, hideExact } from './effects-panel.js';
 import { EFFECTS, resolveEffects } from './effects.js';
+import { matchesShortcut } from './shortcuts.js';
 import { initWatch, renderWatch, onTabWatch, resetWatch } from './watch.js';
 
 const $ = id => document.getElementById(id);
@@ -984,12 +985,30 @@ function bindKeys() {
       case '+': case '=': timeline.setZoom(timeline.pps * 1.25, state.playhead); $('zoom').value = Math.round(timeline.pps); break;
       case '-': case '_': timeline.setZoom(timeline.pps / 1.25, state.playhead); $('zoom').value = Math.round(timeline.pps); break;
       case 'Z': if (e.shiftKey) { timeline.fit(); $('zoom').value = Math.round(timeline.pps); } else handled = false; break;
-      case '?': $('shortcuts-dialog').showModal(); break;
+      case '?': openShortcuts(); break;
       case 'Escape': state.selection.clear(); setTool('select'); renderTimeline(); renderInspector(); break;
       default: handled = false;
     }
     if (handled) e.preventDefault();
   });
+}
+function openShortcuts() {
+  const grid = $('shortcuts-dialog').querySelector('.shortcut-grid');
+  $('shortcuts-search').value = ''; grid.style.minHeight = ''; filterShortcuts();
+  $('shortcuts-dialog').showModal(); $('shortcuts-search').focus();
+  grid.style.minHeight = `${grid.offsetHeight}px`; // the field stays in place while rows disappear
+}
+function filterShortcuts() {
+  const query = $('shortcuts-search').value; let found = 0;
+  for (const group of $$('#shortcuts-dialog .shortcut-grid > div')) {
+    const name = group.querySelector('h4').textContent; let shown = 0;
+    for (const keys of $$('dt', group)) {
+      const what = keys.nextElementSibling, hit = matchesShortcut(query, keys.textContent, what.textContent, name);
+      keys.hidden = what.hidden = !hit; if (hit) shown++;
+    }
+    group.hidden = !shown; found += shown;
+  }
+  $('shortcuts-none').textContent = found ? '' : t('Nothing found.');
 }
 function setTool(tool) { timeline.tool = tool; $('tool-select').classList.toggle('active', tool === 'select'); $('tool-blade').classList.toggle('active', tool === 'blade'); renderTimeline(); }
 
@@ -1035,7 +1054,7 @@ function bindChrome() {
     edit([{ op: 'set_options', options: { ...tpl.options, template: tpl.id, title: state.options.title } }], t('Template {name}', { name: tpl.name })); fillOptions();
     toast(t('Template {name} applied. Style and length apply to a new proposal.', { name: tpl.name }), [[t('New proposal'), () => action('replan', {}, { label: t('New proposal') })]]);
   };
-  $('shortcuts-button').onclick = () => $('shortcuts-dialog').showModal();
+  $('shortcuts-button').onclick = openShortcuts; $('shortcuts-search').oninput = filterShortcuts;
   $$('dialog [data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('welcome-agent').onclick = () => { $('agent-config-dialog').textContent = agentConfig('desktop'); $('agent-dialog').showModal(); };
   $('copy-agent-config-dialog').onclick = () => copy($('agent-config-dialog').textContent, t('Configuration copied.'));
