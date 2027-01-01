@@ -420,3 +420,6 @@ button.tiny{padding:2px 6px;font-size:11px;min-height:0}
 .chat-changes .ghost{flex:none;padding:4px 9px;font-size:11.5px;white-space:nowrap}.chat-changes{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11.5px}
 .chat-ideas{display:grid;gap:5px;margin-bottom:10px}.chat-ideas button{text-align:left;white-space:normal}
 .connect-result{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px;font-size:12px}.connect-result:empty{display:none}.connect-result .bad{color:var(--danger)}
+
+/* #280: honour the system's reduce-motion setting; video playback itself is unaffected. */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
