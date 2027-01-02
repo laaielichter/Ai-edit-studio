@@ -326,6 +326,17 @@ export const PLATFORM_SPECS = Object.freeze({
   linkedin: { name: 'LinkedIn', maxSeconds: 600, aspect: '16:9', loudness: -14, maxMiB: 5120 },
   whatsapp: { name: 'WhatsApp', maxSeconds: 180, aspect: 'any', loudness: -14, maxMiB: 16 },
   podcast: { name: 'Podcast video', maxSeconds: 14400, aspect: '16:9', loudness: -16, maxMiB: 262144 },
+  // Sources checked 2027-01-02:
+  // Pinterest Idea ad (9:16, 5 min, 100 MiB web / 2 GB app, no published LUFS):
+  //   https://help.pinterest.com/en/business/article/pinterest-product-specs
+  // Snapchat Single Image or Video ad (9:16, 3-180 s on the ad formats page, 1 GB, -16 LUFS):
+  //   https://businesshelp.snapchat.com/s/article/top-snap-specs
+  //   https://forbusiness.snapchat.com/advertising/ad-formats
+  // Threads API video post (300 s, 1 GB, 9:16 recommended, no published LUFS):
+  //   https://developers.facebook.com/documentation/threads/posts
+  pinterest: { name: 'Pinterest', maxSeconds: 300, aspect: '9:16', loudness: -14, maxMiB: 100 },
+  snapchat: { name: 'Snapchat', maxSeconds: 180, aspect: '9:16', loudness: -16, maxMiB: 1024 },
+  threads: { name: 'Threads', maxSeconds: 300, aspect: '9:16', loudness: -14, maxMiB: 1024 },
 });
 const ASPECT_RATIOS = { '9:16': 9 / 16, '16:9': 16 / 9, '4:5': 4 / 5, '1:1': 1 };
 export const gradeOf = (score, errors, warnings) => errors ? (score >= 65 ? 'B' : 'C') : score >= 95 && !warnings ? 'AAA' : score >= 88 ? 'AA' : score >= 78 ? 'A' : score >= 65 ? 'B' : 'C';

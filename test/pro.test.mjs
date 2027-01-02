@@ -143,6 +143,31 @@ test('scene split: shots follow the measured cuts, flashes join their neighbour,
   assert.deepEqual(pro.sceneShots({ duration: 5 }, 0), [{ sourceIndex: 0, start: 0, end: 5 }]);
 });
 
+
+test('ship gate: Pinterest, Snapchat and Threads vertical platform rules', () => {
+  const review = { score: 100, issues: [] }, qc = { score: 100, issues: [] };
+  const item = { id: 'e', revision: 3, format: 'vertical', width: 1080, height: 1920, bytes: 20 * 1024 ** 2 };
+  for (const [platform, maxSeconds, loudness, maxMiB] of [
+    ['pinterest', 300, -14, 100], ['snapchat', 180, -16, 1024], ['threads', 300, -14, 1024],
+  ]) {
+    const spec = pro.PLATFORM_SPECS[platform];
+    assert.deepEqual([spec.aspect, spec.maxSeconds, spec.loudness, spec.maxMiB], ['9:16', maxSeconds, loudness, maxMiB]);
+    const fit = pro.shipCheck({ review, qc, exportItem: item, revision: 3, platform, duration: 30, loudnessTarget: loudness });
+    assert.deepEqual([fit.pass, fit.errors, fit.warnings, fit.tips], [true, 0, 0, 0], platform);
+    assert.equal(fit.platform.id, platform);
+    const long = pro.shipCheck({ review, qc, exportItem: item, revision: 3, platform, duration: maxSeconds + 10, loudnessTarget: loudness });
+    assert.equal(long.pass, false);
+    assert.equal(long.issues.find(i => i.code === 'PLATFORM_TOO_LONG').fix.arguments.target, maxSeconds - 1);
+    assert.match(long.issues.find(i => i.code === 'PLATFORM_TOO_LONG').message, new RegExp(`${spec.name} accepts at most ${maxSeconds} s`));
+  }
+  const wide = pro.shipCheck({ review, qc, exportItem: { ...item, width: 1920, height: 1080 }, revision: 3, platform: 'snapchat', duration: 30, loudnessTarget: -16 });
+  assert.ok(wide.issues.some(i => i.code === 'PLATFORM_ASPECT'));
+  const loud = pro.shipCheck({ review, qc, exportItem: item, revision: 3, platform: 'snapchat', duration: 30, loudnessTarget: -14 });
+  assert.equal(loud.issues.find(i => i.code === 'PLATFORM_LOUDNESS').fix.operations[0].options.loudnessTarget, -16);
+  const big = pro.shipCheck({ review, qc, exportItem: { ...item, bytes: 150 * 1024 ** 2 }, revision: 3, platform: 'pinterest', duration: 30, loudnessTarget: -14 });
+  assert.equal(big.issues.find(i => i.code === 'PLATFORM_TOO_LARGE').severity, 'error');
+});
+
 test('ship gate: grade, pass and platform rules', () => {
   const review = { score: 100, issues: [] }, qc = { score: 100, issues: [] };
   const item = { id: 'e', revision: 3, format: 'vertical', width: 1080, height: 1920, bytes: 20 * 1024 ** 2 };
